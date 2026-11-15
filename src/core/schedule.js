@@ -21,12 +21,33 @@ export function weekPlan(state, w) {
   const { trainDays, optionalDay } = state.profile;
   const train = new Set(trainDays);
   let i = 0;
-  return weekDates(state, w).map((date) => {
+  const dates = weekDates(state, w);
+  const dateOf = {};
+  dates.forEach((date) => {
     const wd = weekdayOf(date);
-    if (train.has(wd) && i < 3) return { date, key: CORE[i++], optional: false };
-    if (optionalDay != null && wd === optionalDay) return { date, key: 'cond', optional: true };
-    return { date, key: null, optional: false };
+    if (train.has(wd) && i < 3) dateOf[CORE[i++]] = date;
+    else if (optionalDay != null && wd === optionalDay) dateOf.cond = date;
   });
+  // one-off moves for this week ("Move to another day")
+  const ov = state.reschedule || {};
+  for (const k of Object.keys(dateOf)) {
+    const o = ov[sessionId(w, k)];
+    if (o && dates.includes(o)) dateOf[k] = o;
+  }
+  return dates.map((date) => {
+    const key = ['push', 'pull', 'legs', 'cond'].find((k) => dateOf[k] === date) || null;
+    return { date, key, optional: key === 'cond' };
+  });
+}
+
+/** Move one session to another day of the same week. Whatever was on that day swaps into the old slot. */
+export function moveSession(s, w, key, toDate) {
+  const plan = weekPlan(s, w);
+  const from = plan.find((e) => e.key === key)?.date;
+  const occupant = plan.find((e) => e.date === toDate)?.key;
+  s.reschedule ||= {};
+  s.reschedule[sessionId(w, key)] = toDate;
+  if (occupant && occupant !== key && from) s.reschedule[sessionId(w, occupant)] = from;
 }
 
 export const getSession = (state, w, key) => state.sessions[sessionId(w, key)];

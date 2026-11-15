@@ -33,6 +33,8 @@ const P = {
   progress: '<path d="M4 19V5M4 19h16"/><path d="M8 15l3.5-4 3 2.5L20 7"/>',
   journal: '<path d="M6 3.5h11a1.5 1.5 0 0 1 1.5 1.5v15L12 17l-6.5 3V5A1.5 1.5 0 0 1 6 3.5z"/><path d="M9 8h6M9 11.5h4"/>',
   food: '<path d="M6 3v7a2.5 2.5 0 0 0 2.5 2.5M11 3v7a2.5 2.5 0 0 1-2.5 2.5M8.5 3v18M17.5 21V3c-2.2 1.4-3.5 4-3.5 7.5V14h3.5"/>',
+  camera: '<path d="M4 8.5A1.5 1.5 0 0 1 5.5 7h2.2l1.5-2.2h5.6L16.3 7h2.2A1.5 1.5 0 0 1 20 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5z"/><circle cx="12" cy="12.8" r="3.4"/>',
+  cloud: '<path d="M7 18.5h10a4 4 0 0 0 .6-8A5.5 5.5 0 0 0 7 9.5a4.5 4.5 0 0 0 0 9z"/>',
   me: '<circle cx="12" cy="8.5" r="3.5"/><path d="M5 20c.8-3.6 3.5-5.5 7-5.5s6.2 1.9 7 5.5"/>',
   check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
@@ -74,9 +76,10 @@ export function icon(name, size = 22, cls = '') {
 
 // ── Toast ───────────────────────────────────────────────────────────────────
 let toastEl;
-export function toast(msg, ms = 2400) {
+export function toast(msg, ms = 2400, action) {
   toastEl?.remove();
-  toastEl = h('div', { class: 'toast', role: 'status' }, msg);
+  toastEl = h('div', { class: `toast${action ? ' has-action' : ''}`, role: 'status' }, msg,
+    action && h('button', { class: 'toast-btn', onclick: () => { action.fn(); toastEl?.remove(); } }, action.label));
   document.body.append(toastEl);
   requestAnimationFrame(() => toastEl.classList.add('in'));
   const t = toastEl;

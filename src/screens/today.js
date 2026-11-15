@@ -1,6 +1,6 @@
 // Today: ring hero, today's session, daily check-in, quote, reset button.
 import * as store from '../core/store.js';
-import { quotes, resetMessages, resetAction, stepsNote } from '../config/content.js';
+import { quotes, resetMessages, resetAction } from '../config/content.js';
 import { mobility } from '../config/stretches.js';
 import { phaseOfWeek } from '../config/phases.js';
 import { getWeek } from '../config/weeks/index.js';
@@ -13,11 +13,9 @@ import { createRing } from '../three/scenes.js';
 import { renderWorkout, stretchSegments } from './workout.js';
 import { sfx } from '../audio/sfx.js';
 import { dailyTargets, dayTotals } from '../core/food.js';
-
-export const stepGoal = (state, date = today()) => {
-  const v = todayView(state, date);
-  return v.week ? getWeek(v.week).steps : 7000;
-};
+import { feature } from '../core/features.js';
+import { isConnected } from '../core/sync.js';
+import { openMoveSheet } from '../ui/movesheet.js';
 
 export function weeksState(state, w) {
   return Array.from({ length: 12 }, (_, i) => (weekDoneCount(state, i + 1) === 3 ? 'done' : i + 1 === w ? 'current' : ''));
@@ -49,7 +47,7 @@ export function renderToday(root, cleanups) {
       h('div', { class: 'hero-phase' }, phase ? phase.name : 'Stride'),
       h('div', { class: 'hero-stats' },
         stat('flame', sessionStreak(state), 'in a row'),
-        stat('check', habitStreak(state), 'day habit streak'))));
+        feature('journal') ? stat('check', habitStreak(state), 'day habit streak') : null)));
   wrap.append(hero);
   tilt(hero, 4);
   requestAnimationFrame(() => {
@@ -59,14 +57,13 @@ export function renderToday(root, cleanups) {
   });
 
   // quote
-  const q = quotes[(dayOfYear(now) + (state.profile.name?.length || 0)) % quotes.length];
-  wrap.append(h('blockquote', { class: 'quote' }, q));
+  if (feature('quote')) wrap.append(h('blockquote', { class: 'quote' }, quotes[(dayOfYear(now) + (state.profile.name?.length || 0)) % quotes.length]));
 
   // gentle backup reminder once there is real data to lose
   const lb = state.settings.lastBackup;
   const hasData = Object.keys(state.sessions).length || Object.keys(state.food || {}).length;
-  if (hasData && (!lb || diffDays(now, lb) > 7)) {
-    wrap.append(h('div', { class: 'note-card' }, h('b', null, 'Back up your progress.'), h('span', null, ' Your data lives only on this phone. One tap saves a copy you can restore any time.'), h('a', { class: 'link-btn', href: '#/me' }, 'Open backup')));
+  if (hasData && !isConnected() && (!lb || diffDays(now, lb) > 7)) {
+    wrap.append(h('div', { class: 'note-card' }, h('b', null, 'Your data is only on this device.'), h('span', null, ' Turn on sync to keep it safe in the cloud and see it on your other devices.'), h('a', { class: 'link-btn', href: '#/me' }, 'Set up sync')));
   }
 
   // body by state
@@ -82,6 +79,7 @@ export function renderToday(root, cleanups) {
       wrap.append(h('div', { class: 'note-card' }, h('b', null, `${getWeek(w).days[missed[0].key].title} is still open.`), h('span', null, ' Missed sessions are never lost. Fit it into a rest day this week.'), h('a', { class: 'link-btn', href: `#/session/${w}/${missed[0].key}` }, `Open ${getWeek(w).days[missed[0].key].title}`)));
     }
     if (e?.key) {
+      if (!isDone(state, w, e.key)) wrap.append(h('button', { class: 'link-btn move-link', onclick: () => openMoveSheet(w, e.key) }, icon('week', 18), ' Not today? Move this session'));
       const holder = h('div');
       wrap.append(holder);
       renderWorkout(holder, w, e.key);
@@ -120,25 +118,19 @@ function restDay(state, view, now) {
 
 // ── daily check-in ──────────────────────────────────────────────────────────
 export function checkin(state, now, view) {
-  const goal = stepGoal(state, now);
   const steps = state.steps[now] || 0;
   const w = view?.week || 0;
   const card = h('section', { class: 'card checkin' }, h('div', { class: 'sec-head' }, h('h2', null, 'Daily check-in')));
 
-  // steps
-  const bar = h('div', { class: 'steps-fill', style: { transform: `scaleX(${Math.min(1, steps / goal)})` } });
+  // steps: just a number, no goal
   const stepsIn = h('input', { class: 'num-in', type: 'text', inputmode: 'numeric', 'aria-label': 'Steps today', placeholder: '0', value: steps ? String(steps) : '' });
-  const label = h('span', { class: 'muted' }, `${steps.toLocaleString()} / ${goal.toLocaleString()}`);
   const saveSteps = () => {
     const v = parseInt(stepsIn.value.replace(/[^\d]/g, ''), 10) || 0;
-    store.update((s) => { s.steps[now] = v; (s.habits[now] ||= {}).steps = v >= goal; });
-    bar.style.transform = `scaleX(${Math.min(1, v / goal)})`;
-    label.textContent = `${v.toLocaleString()} / ${goal.toLocaleString()}`;
-    if (v >= goal) { sfx.set(4); toast('Step goal hit'); } else sfx.tick();
+    store.update((s) => { s.steps[now] = v; });
+    sfx.tick(); toast('Steps saved');
   };
   stepsIn.addEventListener('change', saveSteps);
-  card.append(h('div', { class: 'ci-row' }, h('div', { class: 'ci-label' }, icon('steps', 20), h('div', null, h('b', null, 'Steps'), label)), stepsIn, h('button', { class: 'btn small', onclick: saveSteps }, 'Save')),
-    h('div', { class: 'steps-track' }, bar), h('p', { class: 'muted small' }, stepsNote));
+  card.append(h('div', { class: 'ci-row' }, h('div', { class: 'ci-label' }, icon('steps', 20), h('div', null, h('b', null, 'Steps'), h('span', { class: 'muted' }, 'From your watch or phone'))), stepsIn, h('button', { class: 'btn small', onclick: saveSteps }, 'Save')));
 
   // food
   const ft = dayTotals(state, now), tg = dailyTargets(state);
@@ -166,7 +158,7 @@ export function checkin(state, now, view) {
       sfx.set(2); toast('Waist logged'); cm.disabled = true;
     } }, 'Save')));
   }
-  card.append(h('a', { class: 'link-btn', href: '#/journal' }, 'Open habits and journal'));
+  if (feature('journal')) card.append(h('a', { class: 'link-btn', href: '#/journal' }, 'Open habits and journal'));
   return card;
 }
 

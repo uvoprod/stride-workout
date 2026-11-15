@@ -46,7 +46,6 @@ export const prompts = [
 
 // Habit checklist. `auto: 'steps'` ticks itself when you reach the step goal.
 export const habits = [
-  { id: 'steps', label: 'Hit the step goal', auto: 'steps' },
   { id: 'water', label: 'Water through the day (about 2–3 L)' },
   { id: 'protein', label: 'Protein at every meal' },
   { id: 'sleep', label: 'Sleep 8+ hours last night' },

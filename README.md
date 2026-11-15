@@ -32,3 +32,6 @@ General guidance for healthy teenagers, not medical advice. Stop anything that c
 
 ## Food logger
 Describe a meal (or add a photo) and Claude estimates calories and macros. It needs your own Claude API key (Food tab → Targets & AI). The key is kept only in this browser and is not part of the JSON export. Without a key you can still log from the built-in Indian food list or by hand.
+
+## Sync between devices
+Me → Sync & cloud backup. Data is stored as `stride-data.json` in a **private** GitHub repo you own, using a fine-grained access token limited to that repo (Contents: read and write). Each record is time-stamped, so devices merge record by record (newest change wins, nothing on only one device is lost), and every sync is a commit, so the repo history doubles as a backup. The token and Claude API key stay on each device and are never synced or exported.

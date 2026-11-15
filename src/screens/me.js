@@ -5,6 +5,9 @@ import { h, icon, toast } from '../ui/kit.js';
 import { setSound } from '../audio/sfx.js';
 import { parseSteps } from '../core/importSteps.js';
 import { applySteps } from '../core/stepsApply.js';
+import { syncCard } from '../ui/syncview.js';
+import { FEATURE_DEFS, feature, setFeature } from '../core/features.js';
+import { openUsualDays } from './week.js';
 
 export function renderMe(root) {
   const state = store.get();
@@ -12,6 +15,8 @@ export function renderMe(root) {
   const wrap = h('div', { class: 'screen me' });
   root.append(wrap);
   wrap.append(h('header', { class: 'top' }, h('div', { class: 'eyebrow' }, 'Settings'), h('h1', { class: 'display-l' }, 'Me')));
+  const rerender = () => { const p0 = wrap.parentElement; wrap.remove(); renderMe(p0); };
+  wrap.append(syncCard(rerender));
 
   // profile
   const name = h('input', { class: 'txt-in', type: 'text', value: p.name || '', placeholder: 'Your name (optional)', 'aria-label': 'Name' });
@@ -31,27 +36,17 @@ export function renderMe(root) {
     h('p', { class: 'muted small' }, 'Changing the start date shifts every week of the plan. Your logged sessions stay.')));
 
   // training days
-  const days = h('div', { class: 'wd-pick' });
-  const drawDays = () => {
-    const s = store.get().profile;
-    days.replaceChildren(...[1, 2, 3, 4, 5, 6, 0].map((d) => {
-      const core = s.trainDays.includes(d), opt = s.optionalDay === d;
-      return h('button', { class: `wd${core ? ' core' : ''}${opt ? ' opt' : ''}`, 'aria-pressed': String(core || opt), onclick: () => {
-        store.update((st) => {
-          const pr = st.profile;
-          if (pr.trainDays.includes(d)) { if (pr.trainDays.length > 3) pr.trainDays = pr.trainDays.filter((x) => x !== d); else { toast('Core plan needs 3 training days. Tap another day first.'); } }
-          else if (pr.optionalDay === d) pr.optionalDay = null;
-          else if (pr.trainDays.length < 3) pr.trainDays = [...pr.trainDays, d].sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7));
-          else pr.optionalDay = d;
-        });
-        drawDays();
-      } }, WEEKDAYS[d]);
-    }));
-  };
-  drawDays();
+  const order = [1, 2, 3, 4, 5, 6, 0];
+  const td = [...p.trainDays].sort((x, y) => order.indexOf(x) - order.indexOf(y));
   wrap.append(h('section', { class: 'card' }, h('div', { class: 'sec-head' }, h('h2', null, 'Training days')),
-    days,
-    h('p', { class: 'muted small' }, 'Dark = core days (Push, Pull, Legs in order). Orange outline = optional conditioning day. Tap a core day to turn it into the optional day, or tap an empty day to make it core.')));
+    h('p', null, `${td.map((d) => WEEKDAYS[d]).join(' · ')}${p.optionalDay != null ? ` · optional ${WEEKDAYS[p.optionalDay]}` : ''}`, h('span', { class: 'muted small' }, ' (Push, Pull, Legs in that order each week)')),
+    h('p', { class: 'muted small' }, 'Need a different day just this week? Use Move on the Week screen or on Today.'),
+    h('button', { class: 'btn', onclick: () => openUsualDays(rerender) }, icon('week', 18), ' Change my usual days')));
+
+  // what to show
+  wrap.append(h('section', { class: 'card' }, h('div', { class: 'sec-head' }, h('h2', null, 'What to show')),
+    FEATURE_DEFS.map((f) => toggleRow(f.label, f.sub, feature(f.id), (v) => { setFeature(f.id, v); dispatchEvent(new CustomEvent('stride:nav')); })),
+    h('p', { class: 'muted small' }, 'Turning something off only hides it. Nothing you logged is deleted.')));
 
   // sound
   const sound = toggleRow('Sounds', 'Check-off blips, timer beeps, finish chime', state.settings.sound, (v) => setSound(v));
@@ -68,7 +63,7 @@ export function renderMe(root) {
   });
   const link = `${location.origin}${location.pathname}#/import?steps=NUMBER`;
   wrap.append(h('section', { class: 'card' }, h('div', { class: 'sec-head' }, h('h2', null, 'Steps from your watch')),
-    h('p', { class: 'muted' }, 'Automatic Fitbit sync is not possible right now: Fitbit switched its old data connection off in November 2026, and Google\u2019s replacement needs a Google review. Two ways to avoid typing:'),
+    h('p', { class: 'muted' }, 'Fitbit\u2019s old data connection was switched off in November 2026, so live watch sync is not possible. You can type steps on Today, or:'),
     h('div', { class: 'eyebrow' }, '1. Import a file'),
     h('p', { class: 'muted small' }, 'Export your steps from Fitbit / Google Health (or any spreadsheet with Date and Steps columns, CSV or JSON), then pick the file. Days in the file replace the steps already saved for those days.'),
     h('div', { class: 'row-actions' }, h('button', { class: 'btn', onclick: () => stepFile.click() }, icon('upload', 18), ' Import steps file'), stepFile),
@@ -87,7 +82,7 @@ export function renderMe(root) {
   });
   const lastB = h('p', { class: 'muted small' }, state.settings.lastBackup ? `Last backup: ${state.settings.lastBackup}` : 'You have not made a backup yet.');
   wrap.append(h('section', { class: 'card' }, h('div', { class: 'sec-head' }, h('h2', null, 'Your data')), lastB,
-    h('p', { class: 'muted' }, 'Everything is saved on this device only. Export a backup now and then, and use it to move to a new phone.'),
+    h('p', { class: 'muted' }, 'Export a file copy any time. Importing a file merges it in: it never deletes what is already here.'),
     h('div', { class: 'row-actions' },
       h('button', { class: 'btn', onclick: () => {
         const blob = new Blob([store.exportJSON()], { type: 'application/json' });

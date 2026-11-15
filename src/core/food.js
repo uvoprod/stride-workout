@@ -34,14 +34,34 @@ export function dayTotals(state, date) {
   return t;
 }
 
+/** Adds items to the day's log. Returns their ids (for undo). */
 export function addItems(date, items, meal) {
+  const ids = [];
   store.update((s) => {
     s.food ||= {};
     const list = (s.food[date] ||= []);
-    for (const it of items) list.push({ id: Math.random().toString(36).slice(2, 9), t: Date.now(), meal, ...it });
+    for (const it of items) { const id = Math.random().toString(36).slice(2, 9); ids.push(id); list.push({ ...it, id, t: Date.now(), meal }); }
   });
+  return ids;
 }
 export const removeItem = (date, id) => store.update((s) => { s.food[date] = (s.food[date] || []).filter((x) => x.id !== id); });
+export const removeItems = (date, ids) => store.update((s) => { s.food[date] = (s.food[date] || []).filter((x) => !ids.includes(x.id)); });
+
+/** Remember a logged meal so it can be logged again with one tap (no AI call). */
+export function rememberMeal(label, items) {
+  label = label.trim().replace(/\s+/g, ' ').slice(0, 70);
+  if (!label) return;
+  const clean = items.map(({ name, portion, kcal, protein, carbs, fat, source, confidence }) => ({ name, portion, kcal, protein, carbs, fat, source, confidence }));
+  store.update((s) => {
+    const list = (s.myMeals ||= []);
+    const i = list.findIndex((m) => m.label.toLowerCase() === label.toLowerCase());
+    const prev = i >= 0 ? list.splice(i, 1)[0] : null;
+    list.unshift({ label, items: clean, uses: (prev?.uses || 0) + 1, last: Date.now() });
+    s.myMeals = list.slice(0, 30);
+  });
+}
+export const forgetMeal = (label) => store.update((s) => { s.myMeals = (s.myMeals || []).filter((m) => m.label !== label); });
+export const mealKcal = (m) => m.items.reduce((a, i) => a + (i.kcal || 0), 0);
 export const updateItem = (date, id, patch) => store.update((s) => { const it = (s.food[date] || []).find((x) => x.id === id); if (it) Object.assign(it, patch); });
 
 export const mealForNow = () => { const h = new Date().getHours(); return h < 11 ? 'Breakfast' : h < 16 ? 'Lunch' : h < 19 ? 'Snack' : 'Dinner'; };

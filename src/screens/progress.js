@@ -9,6 +9,7 @@ import { h, icon, lineChart, tilt, toast } from '../ui/kit.js';
 import { openBadge } from '../ui/badgeview.js';
 import { sfx } from '../audio/sfx.js';
 import { energyCard } from './energy.js';
+import { feature } from '../core/features.js';
 
 let lift = null;
 
@@ -43,7 +44,7 @@ export function renderProgress(root) {
     sfx.tick(); toast('Logged'); rerender();
   } }, 'Save')));
   wrap.append(wCard);
-  wrap.append(energyCard(state));
+  if (feature('deficit')) wrap.append(energyCard(state));
 
   // ── waist ──
   const wa = waistSeries(state);
@@ -95,8 +96,8 @@ export function renderProgress(root) {
     statTile(String(allSessionsDone(state)), 'total sessions'),
     statTile(String(state.prLog.length), 'personal bests'),
     statTile(String(sessionStreak(state)), 'sessions in a row'),
-    statTile(String(habitStreak(state)), 'day habit streak'),
-    statTile(String(Object.keys(state.journal).length), 'journal entries')));
+    statTile(String(Object.keys(state.food || {}).length), 'days of food logged'),
+    statTile(String(Object.keys(state.weights).length), 'weigh-ins')));
 
   // ── badges ──
   const grid = h('div', { class: 'badge-grid' });
@@ -106,7 +107,7 @@ export function renderProgress(root) {
     if (got) tilt(tile, 9);
     grid.append(tile);
   });
-  wrap.append(h('section', null, h('div', { class: 'sec-head pad' }, h('h2', null, 'Badges'), h('span', { class: 'muted' }, `${Object.keys(state.badges).length}/${badges.length}`)), grid));
+  if (feature('badges')) wrap.append(h('section', null, h('div', { class: 'sec-head pad' }, h('h2', null, 'Badges'), h('span', { class: 'muted' }, `${Object.keys(state.badges).length}/${badges.length}`)), grid));
 
   function rerender() { const p = wrap.parentElement; wrap.remove(); renderProgress(p); window.scrollTo(0, 0); }
 }

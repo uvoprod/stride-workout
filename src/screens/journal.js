@@ -3,7 +3,6 @@ import { habits, prompts } from '../config/content.js';
 import { addDays, dayOfYear, fmtDay, today } from '../core/dates.js';
 import { habitCount, checkBadges } from '../core/logic.js';
 import { h, icon, barChart, toast } from '../ui/kit.js';
-import { stepGoal } from './today.js';
 import { sfx } from '../audio/sfx.js';
 
 let day = null;
@@ -36,7 +35,7 @@ export function renderJournal(root) {
         v ? sfx.set(habitCount(store.get(), day)) : sfx.unset();
         store.update((s) => { (s.habits[day] ||= {})[d.id] = v; checkBadges(s); });
         count.textContent = `${habitCount(store.get(), day)}/${habits.length}`;
-      } }, h('span', { class: 'box' }, icon('check', 18)), h('span', null, d.id === 'steps' ? `Hit the step goal (${stepGoal(state, day).toLocaleString()})` : d.label));
+      } }, h('span', { class: 'box' }, icon('check', 18)), h('span', null, d.label));
       list.append(btn);
     });
     wrap.append(h('section', { class: 'card' }, h('div', { class: 'sec-head' }, h('h2', null, 'Habits'), count), list, h('p', { class: 'muted small' }, 'Aim for most of them, not all of them. Three or more keeps your habit streak alive.')));
