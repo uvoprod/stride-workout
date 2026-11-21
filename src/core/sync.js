@@ -101,10 +101,23 @@ export async function syncNow({ quiet } = {}) {
 
 /** First connection: checks access, then merges both sides. Throws on a bad token or repo. */
 export async function connect(repo, token) {
-  repo = repo.trim().replace(/^https?:\/\/github\.com\//, '').replace(/\.git$/, '').replace(/\/$/, '');
+  token = token.trim().replace(/\s+/g, '');
+  if (!token) throw new Error('Paste your access token.');
+  repo = repo.trim().replace(/^https?:\/\/github\.com\//, '').replace(/\.git$/, '').replace(/\/$/, '').replace(/\s+/g, '');
+  // 1. is the token itself valid?
+  const me = await api({ token }, '/user');
+  if (me.status === 401) throw new Error('GitHub says this token is not valid. Copy it again (it starts with github_pat_) or make a new one.');
+  if (!me.ok) throw new Error(`GitHub error ${me.status} while checking the token.`);
+  const login = (await me.json()).login;
+  if (!repo.includes('/')) repo = `${login}/${repo || 'stride-data'}`; // "stride-data" alone is fine
   if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) throw new Error('Enter the repository as owner/name, e.g. yourname/stride-data.');
-  const cfg = { repo, token: token.trim() };
-  if (!cfg.token) throw new Error('Paste your access token.');
+  // 2. can the token see the repo?
+  const r = await api({ token }, `/repos/${repo}`);
+  if (r.status === 404) throw new Error(`Your token works, but it cannot see ${repo}. On GitHub, edit the token: Repository access \u2192 "Only select repositories" \u2192 pick ${repo.split('/')[1]}, and set Contents to "Read and write". Then tap Connect again (same token).`);
+  if (!r.ok) throw new Error(`GitHub error ${r.status} while opening ${repo}.`);
+  const perms = (await r.json()).permissions;
+  if (perms && perms.push === false) throw new Error(`The token can see ${repo} but cannot save to it. Edit the token and set Contents to "Read and write".`);
+  const cfg = { repo, token };
   const remote = await pull(cfg); // throws on bad token / repo
   const s = store.get();
   const fresh = !Object.keys(s.sessions).length && !Object.keys(s.food).length && !Object.keys(s.weights).length;
