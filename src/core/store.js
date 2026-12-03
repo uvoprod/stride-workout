@@ -3,11 +3,11 @@
 const KEY = 'stride.v1';
 
 // Record collections keyed by date or id. Merged key by key.
-export const COLLECTIONS = ['weights', 'waist', 'sessions', 'journal', 'habits', 'steps', 'food', 'ate', 'badges', 'swaps', 'reschedule'];
+export const COLLECTIONS = ['weights', 'waist', 'sessions', 'journal', 'habits', 'steps', 'food', 'ate', 'badges', 'swaps', 'reschedule', 'skips'];
 // Whole values merged as one unit (newest wins).
 export const UNITS = ['profile', 'jumps', 'prLog', 'myMeals'];
 // Settings that follow you between devices. Sound/vibration stay per device.
-export const SHARED_SETTINGS = ['deficit', 'foodModel', 'features', 'reviewFood'];
+export const SHARED_SETTINGS = ['deficit', 'foodModel', 'features', 'reviewFood', 'units'];
 
 export const DEFAULT_FEATURES = { journal: false, quote: true, badges: true, deficit: true };
 
@@ -27,7 +27,8 @@ const defaults = () => ({
   badges: {},    // id -> date unlocked
   prLog: [],     // { date, ex, kg, reps }
   swaps: {},     // `${week}-${key}-${slot}` -> exercise id
-  reschedule: {},// `${week}-${key}` -> date (one-off moved sessions)
+  reschedule: {},// older one-off moves (kept for old data)
+  skips: {},     // date -> true: plan pushed back one day from here
   stamps: {},    // 'collection|key' or unit name -> ms timestamp of last change
   settings: { sound: true, haptics: true, features: { ...DEFAULT_FEATURES } },
 });

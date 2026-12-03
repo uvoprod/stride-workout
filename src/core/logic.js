@@ -5,6 +5,7 @@ import { addDays, diffDays, today } from './dates.js';
 import { CORE, TOTAL_WEEKS, allSessionsDone, coreSessionsDone, currentWeek, entryStatus, isWeekDone, weekPlan } from './schedule.js';
 import { avg, e1rm, fmtNum, roundTo } from './util.js';
 import { habits as habitDefs } from '../config/content.js';
+import { fmtLoad, fmtBW, fmtLen, kgToU, loadStep, roundLoad, uToKg } from './units.js';
 
 // ── History & progression ───────────────────────────────────────────────────
 export function history(state, exId) {
@@ -38,12 +39,15 @@ export function suggest(state, exId, slot, deload) {
     return { kg: null, reps: Math.min(hi, lastReps + 1), action: 'rep', reason: `Last time your best was ${lastReps}. Aim for ${Math.min(hi, lastReps + 1)}.` };
   }
 
+  const step = loadStep(ex);
+  const W = (kg) => fmtLoad(kg, ex);
+  const bump = (kg) => roundLoad(Math.max(0, uToKg(kgToU(kg) + dir * step)), ex);
   if (!last) {
-    const guess = ex.startKg;
+    const guess = ex.startKg != null ? roundLoad(ex.startKg, ex) : null;
     return {
       kg: guess, reps: lo, action: 'start',
       reason: guess != null
-        ? `A starting guess: ${fmtNum(guess)} kg${ex.each ? ' each' : ''}. Pick a weight where you could do 3–4 more reps (RPE 6) and adjust.`
+        ? `A starting guess: ${W(guess)}. Pick a weight where you could do 3–4 more reps (RPE 6) and adjust.`
         : 'Start light. You should be able to do 3–4 more reps.',
     };
   }
@@ -53,25 +57,27 @@ export function suggest(state, exId, slot, deload) {
   const missedLo = (h) => h.sets.some((s) => s.reps < lo);
 
   if (deload) {
-    return { kg: Math.max(inc, roundTo(t * 0.85, inc || 1)), reps: lo, action: 'deload', reason: `Deload: about 15% lighter than your usual ${fmtNum(t)} kg. Make every rep smooth.` };
+    const d = roundLoad(t * 0.85, ex);
+    return { kg: d, reps: lo, action: 'deload', reason: `Deload: about 15% lighter than your usual ${W(t)}. Make every rep smooth.` };
   }
   if (prev && missedLo(last) && missedLo(prev) && topKg(prev) === t) {
-    return { kg: Math.max(inc, roundTo(t * 0.92, inc || 1)), reps: lo, action: 'drop', reason: `You fell short twice at ${fmtNum(t)} kg. Drop a little to ${fmtNum(roundTo(t * 0.92, inc || 1))} kg and rebuild.` };
+    const d = roundLoad(t * 0.92, ex);
+    return { kg: d, reps: lo, action: 'drop', reason: `You fell short twice at ${W(t)}. Drop a little to ${W(d)} and rebuild.` };
   }
   if (hitTop && last.effort !== 'hard') {
-    const next = Math.max(0, t + dir * inc);
-    return { kg: next, reps: lo, action: 'add', reason: ex.assisted ? `You hit ${hi} reps on every set. Use less assistance: ${fmtNum(next)} kg.` : `You hit ${hi} reps on every set. Add weight: ${fmtNum(next)} kg.` };
+    const next = bump(t);
+    return { kg: next, reps: lo, action: 'add', reason: ex.assisted ? `You hit ${hi} reps on every set. Use less assistance: ${W(next)}.` : `You hit ${hi} reps on every set. Add weight: ${W(next)}.` };
   }
   if (last.effort === 'easy' && prev?.effort === 'easy') {
-    const next = Math.max(0, t + dir * inc);
-    return { kg: next, reps: lo, action: 'add', reason: `Felt easy twice in a row. Try ${fmtNum(next)} kg.` };
+    const next = bump(t);
+    return { kg: next, reps: lo, action: 'add', reason: `Felt easy twice in a row. Try ${W(next)}.` };
   }
   const bestReps = Math.max(...topSets.map((s) => s.reps || 0));
   if (hitTop && last.effort === 'hard') {
-    return { kg: t, reps: hi, action: 'hold', reason: `You hit the top reps but it felt hard. Repeat ${fmtNum(t)} kg until it feels solid.` };
+    return { kg: roundLoad(t, ex), reps: hi, action: 'hold', reason: `You hit the top reps but it felt hard. Repeat ${W(roundLoad(t, ex))} until it feels solid.` };
   }
   const target = Math.min(hi, bestReps + 1);
-  return { kg: t, reps: target, action: 'rep', reason: `Same weight (${fmtNum(t)} kg). Last best: ${bestReps} reps. Aim for ${target}.` };
+  return { kg: roundLoad(t, ex), reps: target, action: 'rep', reason: `Same weight (${W(roundLoad(t, ex))}). Last best: ${bestReps} reps. Aim for ${target}.` };
 }
 
 export function detectPRs(state, session) {
@@ -198,11 +204,11 @@ export function programPct(state) {
 
 export function progressCallout(state) {
   const wd = waistDelta(state);
-  if (wd != null && wd < 0) return { big: `${fmtNum(Math.abs(wd))} cm`, text: 'off your waist since week 1', tone: 'good' };
+  if (wd != null && wd < 0) return { big: fmtLen(Math.abs(wd)), text: 'off your waist since week 1', tone: 'good' };
   const sg = strengthGain(state);
-  if (sg) return { big: `+${fmtNum(sg.gain)} kg`, text: `on ${exercises[sg.ex].name.toLowerCase()} since you started`, tone: 'good' };
+  if (sg) return { big: `+${fmtBW(sg.gain, 0)}`, text: `on ${exercises[sg.ex].name.toLowerCase()} since you started`, tone: 'good' };
   const jg = jumpGain(state);
-  if (jg > 0) return { big: `+${fmtNum(jg)} cm`, text: 'on your vertical jump', tone: 'good' };
+  if (jg > 0) return { big: `+${fmtLen(jg)}`, text: 'on your vertical jump', tone: 'good' };
   const n = allSessionsDone(state);
   if (n > 0) return { big: String(n), text: n === 1 ? 'session done. The hardest one is behind you.' : 'sessions done. Keep stacking them.', tone: 'neutral' };
   return { big: '0', text: 'sessions so far. Today is a great day to make it 1.', tone: 'neutral' };

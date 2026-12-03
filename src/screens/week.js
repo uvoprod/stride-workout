@@ -1,14 +1,14 @@
 import * as store from '../core/store.js';
 import { phaseOfWeek } from '../config/phases.js';
 import { getWeek } from '../config/weeks/index.js';
-import { WEEKDAYS, fmtDay, today } from '../core/dates.js';
-import { TOTAL_WEEKS, currentWeek, entryStatus, isDone, weekDoneCount, weekPlan } from '../core/schedule.js';
+import { WEEKDAYS, addDays, fmtDay, parse, today } from '../core/dates.js';
+import { TOTAL_WEEKS, currentWeek, entryStatus, isDone, pendingPushBacks, pushBack, timeline, totalShift, undoPushBacks, weekDoneCount, weekPlan } from '../core/schedule.js';
 import { h, icon, openSheet, toast } from '../ui/kit.js';
 import { estimateMinutes } from './workout.js';
-import { openMoveSheet } from '../ui/movesheet.js';
 import { sfx } from '../audio/sfx.js';
 
 let viewWeek = null;
+let calMonth = null; // 'YYYY-MM'
 const STATUS = { done: ['Done', 'good'], missed: ['Missed', 'warn'], today: ['Today', 'accent'], upcoming: ['Planned', ''], skipped: ['Skipped', ''], rest: ['Rest', 'ghost'] };
 
 export function renderWeek(root) {
@@ -39,6 +39,9 @@ export function renderWeek(root) {
       h('button', { class: 'icon-btn', 'aria-label': 'Next week', disabled: w >= TOTAL_WEEKS, onclick: () => { viewWeek++; draw(); } }, icon('chev', 20))));
 
     wrap.append(h('div', { class: 'coach card flat' }, h('p', null, wk.coach)));
+    const shift = totalShift(state), pend = pendingPushBacks(state);
+    if (shift > 0) wrap.append(h('div', { class: 'note-card' }, h('b', null, `Plan pushed back ${shift} day${shift === 1 ? '' : 's'}.`), h('span', null, ' Sessions you have not done slide forward until you do them, so you still finish every one.'),
+      pend ? h('button', { class: 'link-btn', onclick: () => { store.update((s) => undoPushBacks(s)); sfx.tick(); draw(); } }, `Undo ${pend} manual push-back${pend === 1 ? '' : 's'}`) : null));
 
     const now = today();
     wrap.append(h('ul', { class: 'days' }, plan.map((e) => {
@@ -53,10 +56,11 @@ export function renderWeek(root) {
       if (!e.key) return h('li', { class: `day ${st}` }, h('div', { class: 'day-link' }, body));
       return h('li', { class: `day ${st}` },
         h('a', { class: 'day-link', href: `#/session/${w}/${e.key}` }, body),
-        !isDone(state, w, e.key) ? h('button', { class: 'day-move', 'aria-label': `Move ${d.title} to another day`, onclick: () => openMoveSheet(w, e.key, draw) }, 'Move') : null);
+        !isDone(state, w, e.key) && !e.optional && e.date >= now ? h('button', { class: 'day-move', 'aria-label': `Push ${d.title} and everything after it back one day`, onclick: () => { store.update((s) => pushBack(s, e.date)); sfx.tick(); toast(`${d.title} and everything after moved back a day`, 3000); draw(); } }, 'Later') : null);
     })));
 
     wrap.append(h('div', { class: 'row-actions' }, h('button', { class: 'btn', onclick: () => openUsualDays(draw) }, icon('week', 18), ' Change my usual days')));
+    wrap.append(calendarCard(state, draw));
 
     wrap.append(h('section', { class: 'card' }, h('div', { class: 'eyebrow' }, `${phase.name} rules`), h('p', { class: 'muted' }, phase.blurb), h('ul', { class: 'tips' }, phase.rules.map((r) => h('li', null, r))), h('p', { class: 'muted small' }, `Sessions run about ${phase.minutes} minutes, finisher included.`)));
   }
@@ -93,4 +97,37 @@ export function openUsualDays(after) {
       sfx.set(2); sh.close(); toast('Usual days saved'); after?.();
     } }, 'Save'),
   ]);
+}
+
+const TITLES = { push: 'Push', pull: 'Pull', legs: 'Legs', cond: 'Cond' };
+
+/** Month calendar with every session on its real date (after any push-backs). */
+function calendarCard(state, redraw) {
+  const now = today();
+  if (!calMonth) calMonth = now.slice(0, 7);
+  const tl = timeline(state, now);
+  const byDate = {};
+  tl.forEach((e) => { (byDate[e.date] ||= []).push(e); });
+  const first = `${calMonth}-01`;
+  const lead = (parse(first).getDay() + 6) % 7; // Monday first
+  const cells = [];
+  for (let i = 0; i < lead; i++) cells.push(h('span', { class: 'cal-cell empty' }));
+  for (let d = first; d.slice(0, 7) === calMonth; d = addDays(d, 1)) {
+    const es = byDate[d] || [];
+    const e = es.find((x) => !x.optional) || es[0];
+    const cls = ['cal-cell', d === now ? 'now' : '', e ? (e.done ? 'done' : e.optional ? 'opt' : 'plan') : '', d < now && e && !e.done ? 'past' : ''].join(' ');
+    const label = h('span', { class: 'cal-d' }, String(Number(d.slice(8))));
+    cells.push(e ? h('a', { class: cls, href: `#/session/${e.week}/${e.key}`, 'aria-label': `${fmtDay(d)}: week ${e.week} ${TITLES[e.key]}${e.done ? ', done' : ''}` }, label, h('span', { class: 'cal-s' }, TITLES[e.key]))
+      : h('span', { class: cls }, label));
+  }
+  const shiftMonth = (n) => { const dt = parse(first); dt.setMonth(dt.getMonth() + n); calMonth = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}`; redraw(); };
+  const monthName = parse(first).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+  const last = tl.filter((e) => !e.optional).at(-1);
+  return h('section', { class: 'card cal' },
+    h('div', { class: 'week-nav' },
+      h('button', { class: 'icon-btn', 'aria-label': 'Previous month', onclick: () => shiftMonth(-1) }, icon('back', 20)),
+      h('div', { class: 'center' }, h('b', null, monthName)),
+      h('button', { class: 'icon-btn', 'aria-label': 'Next month', onclick: () => shiftMonth(1) }, icon('chev', 20))),
+    h('div', { class: 'cal-grid' }, ['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((x) => h('span', { class: 'cal-h' }, x)), cells),
+    h('p', { class: 'muted small' }, `Filled = done, outlined = planned. Tap a day to open it.${last ? ` At this pace you finish on ${fmtDay(last.date, { weekday: 'short', day: 'numeric', month: 'short' })}.` : ''}`));
 }

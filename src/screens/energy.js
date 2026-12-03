@@ -2,6 +2,7 @@ import { energyReport } from '../core/energy.js';
 import { fmtDay, today } from '../core/dates.js';
 import { fmtNum } from '../core/util.js';
 import { h } from '../ui/kit.js';
+import { fmtBW, imperial } from '../core/units.js';
 
 export function energyCard(state) {
   const r = energyReport(state);
@@ -19,7 +20,7 @@ export function energyCard(state) {
     h('span', { class: 'display-xl' }, `${r.avg >= 0 ? '' : '+'}${Math.abs(Math.round(r.avg)).toLocaleString()}`, h('small', null, r.avg >= 0 ? ' kcal/day deficit' : ' kcal/day surplus')),
     h('span', { class: `delta ${r.avg > 0 ? 'good' : ''}` }, `${r.loggedDays} logged day${r.loggedDays === 1 ? '' : 's'}`)));
   card.append(h('p', { class: 'muted' }, r.total > 0
-    ? `At this pace that is roughly ${fmtNum(r.projectedKg, 2)} kg of fat over these days. A steady 0.25–0.5 kg a week is the target.`
+    ? `At this pace that is roughly ${fmtBW(r.projectedKg, 2)} of fat over these days. A steady ${imperial() ? '0.5–1 lb' : '0.25–0.5 kg'} a week is the target.`
     : 'You are eating about what you burn. That is maintenance. A small, steady gap is what drives fat loss.'));
 
   // per-day rows
@@ -48,7 +49,7 @@ export function energyCard(state) {
       : gap < -0.4 ? 'You are losing faster than predicted. Fine, but make sure you are eating enough protein and not skipping meals.'
       : 'Your scale trend matches the maths. The logging is accurate enough to trust.';
     card.append(h('div', { class: 'eyebrow' }, 'Reality check'),
-      h('p', null, h('b', null, `Last ${days} days: `), `scale trend ${actual > 0 ? '+' : '−'}${fmtNum(Math.abs(actual), 1)} kg, maths predicted ${predicted > 0 ? '+' : '−'}${fmtNum(Math.abs(predicted), 1)} kg.`),
+      h('p', null, h('b', null, `Last ${days} days: `), `scale trend ${actual > 0 ? '+' : '−'}${fmtBW(Math.abs(actual))}, maths predicted ${predicted > 0 ? '+' : '−'}${fmtBW(Math.abs(predicted))}.`),
       h('p', { class: 'muted' }, msg));
   } else {
     card.append(h('p', { class: 'muted small' }, 'After about a week of food logs and weigh-ins, a reality check appears here: does the scale trend match the maths?'));

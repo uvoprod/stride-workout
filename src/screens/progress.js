@@ -8,6 +8,7 @@ import { checkBadges, history, jumpSeries, liftSeries, liftsWithData, waistDue, 
 import { h, icon, lineChart, tilt, toast } from '../ui/kit.js';
 import { openBadge } from '../ui/badgeview.js';
 import { sfx } from '../audio/sfx.js';
+import { imperial, wU, lU, kgToU, uToKg, cmToU, uToCm, fmtBW, fmtLen, fmtLoad, loadStep } from '../core/units.js';
 import { energyCard } from './energy.js';
 import { feature } from '../core/features.js';
 
@@ -24,23 +25,23 @@ export function renderProgress(root) {
 
   // ── weight trend ──
   const ws = weightSummary(state);
-  const wIn = h('input', { class: 'num-in', type: 'text', inputmode: 'decimal', placeholder: 'kg', 'aria-label': 'Weight today in kg', value: state.weights[today()] || '' });
+  const wIn = h('input', { class: 'num-in', type: 'text', inputmode: 'decimal', placeholder: wU(), 'aria-label': `Weight today in ${wU()}`, value: state.weights[today()] ? String(Number(kgToU(state.weights[today()]).toFixed(1))) : '' });
   const wCard = h('section', { class: 'card' },
     h('div', { class: 'sec-head' }, h('h2', null, 'Body weight trend')),
     h('div', { class: 'metric' },
-      h('span', { class: 'display-xl' }, ws.now != null ? fmtNum(ws.now) : '–', h('small', null, ' kg')),
-      ws.change != null && ws.enough ? h('span', { class: `delta ${ws.change <= 0 ? 'good' : ''}` }, `${ws.change > 0 ? '+' : '−'}${fmtNum(Math.abs(ws.change))} kg since you started`) : h('span', { class: 'muted' }, 'Log a few days and your trend appears.')));
+      h('span', { class: 'display-xl' }, ws.now != null ? fmtNum(kgToU(ws.now)) : '–', h('small', null, ` ${wU()}`)),
+      ws.change != null && ws.enough ? h('span', { class: `delta ${ws.change <= 0 ? 'good' : ''}` }, `${ws.change > 0 ? '+' : '−'}${fmtBW(Math.abs(ws.change))} since you started`) : h('span', { class: 'muted' }, 'Log a few days and your trend appears.')));
   if (ws.enough) {
-    const pts = ws.trend.map((t) => ({ x: xDay(t.date), y: t.trend }));
+    const pts = ws.trend.map((t) => ({ x: xDay(t.date), y: kgToU(t.trend) }));
     const lastDay = Math.max(14, ...pts.map((p) => p.x));
-    const band = [0, lastDay].map((d) => ({ x: d, lo: ws.base - 0.5 * (d / 7), hi: ws.base - 0.25 * (d / 7) }));
+    const band = [0, lastDay].map((d) => ({ x: d, lo: kgToU(ws.base - 0.5 * (d / 7)), hi: kgToU(ws.base - 0.25 * (d / 7)) }));
     wCard.append(lineChart({ points: pts, band, xTicks: xTicks(lastDay), yFmt: (v) => fmtNum(v), dots: false, xMin: 0, xMax: lastDay }));
-    wCard.append(h('p', { class: 'muted small' }, 'The line is your 7-day average. One heavy day barely moves it. The tinted band is a steady pace of 0.25–0.5 kg a week. Sitting above it some weeks is normal while you build muscle.'));
+    wCard.append(h('p', { class: 'muted small' }, `The line is your 7-day average. One heavy day barely moves it. The tinted band is a steady pace of about ${imperial() ? '0.5–1 lb' : '0.25–0.5 kg'} a week. Sitting above it some weeks is normal while you build muscle.`));
   } else wCard.append(h('p', { class: 'muted small' }, 'Daily numbers are hidden on purpose. Only the 7-day average matters.'));
   wCard.append(h('div', { class: 'ci-row' }, h('div', { class: 'ci-label' }, h('div', null, h('b', null, 'Today’s weigh-in'))), wIn, h('button', { class: 'btn small', onclick: () => {
     const v = parseFloat(wIn.value.replace(',', '.'));
-    if (!v || v < 30 || v > 250) { toast('Enter your weight in kg.'); return; }
-    store.update((s) => { s.weights[today()] = v; });
+    if (!v || uToKg(v) < 30 || uToKg(v) > 250) { toast(`Enter your weight in ${wU()}.`); return; }
+    store.update((s) => { s.weights[today()] = uToKg(v); });
     sfx.tick(); toast('Logged'); rerender();
   } }, 'Save')));
   wrap.append(wCard);
@@ -52,14 +53,14 @@ export function renderProgress(root) {
   const cw = currentWeek(state);
   if (wa.length) {
     const d = wa.length > 1 ? wa[wa.length - 1].cm - wa[0].cm : null;
-    waCard.append(h('div', { class: 'metric' }, h('span', { class: 'display-xl' }, fmtNum(wa[wa.length - 1].cm), h('small', null, ' cm')), d != null ? h('span', { class: `delta ${d <= 0 ? 'good' : ''}` }, d === 0 ? 'No change yet' : `${d < 0 ? '−' : '+'}${fmtNum(Math.abs(d))} cm since week 1`) : h('span', { class: 'muted' }, 'Baseline set')));
-    if (wa.length > 1) waCard.append(lineChart({ points: wa.map((x) => ({ x: xDay(x.date), y: x.cm })), xTicks: xTicks(Math.max(...wa.map((x) => xDay(x.date)), 14)), yFmt: (v) => fmtNum(v, 0), height: 150 }));
+    waCard.append(h('div', { class: 'metric' }, h('span', { class: 'display-xl' }, fmtNum(cmToU(wa[wa.length - 1].cm)), h('small', null, ` ${lU()}`)), d != null ? h('span', { class: `delta ${d <= 0 ? 'good' : ''}` }, d === 0 ? 'No change yet' : `${d < 0 ? '−' : '+'}${fmtLen(Math.abs(d))} since week 1`) : h('span', { class: 'muted' }, 'Baseline set')));
+    if (wa.length > 1) waCard.append(lineChart({ points: wa.map((x) => ({ x: xDay(x.date), y: cmToU(x.cm) })), xTicks: xTicks(Math.max(...wa.map((x) => xDay(x.date)), 14)), yFmt: (v) => fmtNum(v, 0), height: 150 }));
   } else waCard.append(h('p', { class: 'muted' }, 'Measure every 2 weeks: relaxed, at your belly button, same time of day. Waist often moves before the scale does.'));
-  const cm = h('input', { class: 'num-in', type: 'text', inputmode: 'decimal', placeholder: 'cm', 'aria-label': 'Waist in cm' });
+  const cm = h('input', { class: 'num-in', type: 'text', inputmode: 'decimal', placeholder: lU(), 'aria-label': `Waist in ${lU()}` });
   waCard.append(h('div', { class: `ci-row${cw && waistDue(state, cw) ? ' due' : ''}` }, h('div', { class: 'ci-label' }, h('div', null, h('b', null, cw && waistDue(state, cw) ? 'Due this week' : 'Add a measurement'))), cm, h('button', { class: 'btn small', onclick: () => {
     const v = parseFloat(cm.value.replace(',', '.'));
-    if (!v || v < 40 || v > 200) { toast('Enter your waist in cm.'); return; }
-    store.update((s) => { s.waist[today()] = v; checkBadges(s); });
+    if (!v || uToCm(v) < 40 || uToCm(v) > 200) { toast(`Enter your waist in ${lU()}.`); return; }
+    store.update((s) => { s.waist[today()] = uToCm(v); checkBadges(s); });
     sfx.set(2); toast('Waist logged'); rerender();
   } }, 'Save')));
   wrap.append(waCard);
@@ -74,8 +75,8 @@ export function renderProgress(root) {
     const ser = liftSeries(state, lift);
     const best = Math.max(...ser.map((x) => x.kg));
     const prIdx = new Set(state.prLog.filter((p) => p.ex === lift).map((p) => p.date));
-    sCard.append(h('div', { class: 'metric' }, h('span', { class: 'display-xl' }, fmtNum(ser[ser.length - 1].kg), h('small', null, ` kg${exercises[lift].each ? ' each' : ''}`)), h('span', { class: 'muted' }, `best ${fmtNum(best)} kg · ${ser.length} session${ser.length === 1 ? '' : 's'}`)));
-    if (ser.length > 1) sCard.append(lineChart({ points: ser.map((x) => ({ x: xDay(x.date), y: x.kg })), markers: ser.filter((x) => prIdx.has(x.date)).map((x) => ({ x: xDay(x.date), y: x.kg })), xTicks: xTicks(Math.max(...ser.map((x) => xDay(x.date)), 14)), yFmt: (v) => fmtNum(v, 0), height: 150 }));
+    sCard.append(h('div', { class: 'metric' }, h('span', { class: 'display-xl' }, fmtNum(kgToU(ser[ser.length - 1].kg)), h('small', null, ` ${wU()}${exercises[lift].each ? ' each' : ''}`)), h('span', { class: 'muted' }, `best ${fmtNum(kgToU(best))} ${wU()} · ${ser.length} session${ser.length === 1 ? '' : 's'}`)));
+    if (ser.length > 1) sCard.append(lineChart({ points: ser.map((x) => ({ x: xDay(x.date), y: kgToU(x.kg) })), markers: ser.filter((x) => prIdx.has(x.date)).map((x) => ({ x: xDay(x.date), y: kgToU(x.kg) })), xTicks: xTicks(Math.max(...ser.map((x) => xDay(x.date)), 14)), yFmt: (v) => fmtNum(v, 0), height: 150 }));
     else sCard.append(h('p', { class: 'muted small' }, 'One more session and the line appears.'));
   }
   wrap.append(sCard);
@@ -85,8 +86,8 @@ export function renderProgress(root) {
   const jCard = h('section', { class: 'card' }, h('div', { class: 'sec-head' }, h('h2', null, 'Vertical jump')));
   if (js.length) {
     const gain = js.length > 1 ? js[js.length - 1].cm - js[0].cm : null;
-    jCard.append(h('div', { class: 'metric' }, h('span', { class: 'display-xl' }, fmtNum(js[js.length - 1].cm), h('small', null, ' cm')), gain != null ? h('span', { class: `delta ${gain >= 0 ? 'good' : ''}` }, `${gain >= 0 ? '+' : '−'}${fmtNum(Math.abs(gain))} cm vs first test`) : h('span', { class: 'muted' }, 'Baseline set')));
-    jCard.append(h('ul', { class: 'jump-list' }, js.map((j) => h('li', null, h('span', null, `Week ${j.week}`), h('span', { class: 'muted' }, fmtShort(j.date)), h('b', null, `${fmtNum(j.cm)} cm`)))));
+    jCard.append(h('div', { class: 'metric' }, h('span', { class: 'display-xl' }, fmtNum(cmToU(js[js.length - 1].cm)), h('small', null, ` ${lU()}`)), gain != null ? h('span', { class: `delta ${gain >= 0 ? 'good' : ''}` }, `${gain >= 0 ? '+' : '−'}${fmtLen(Math.abs(gain))} vs first test`) : h('span', { class: 'muted' }, 'Baseline set')));
+    jCard.append(h('ul', { class: 'jump-list' }, js.map((j) => h('li', null, h('span', null, `Week ${j.week}`), h('span', { class: 'muted' }, fmtShort(j.date)), h('b', null, fmtLen(j.cm))))));
   } else jCard.append(h('p', { class: 'muted' }, 'Tests happen on your Legs + Jump day in weeks 1, 4, 8 and 12. Results show up here.'));
   wrap.append(jCard);
 

@@ -10,6 +10,7 @@ import { clamp, fmtNum, sum } from '../core/util.js';
 import { suggest, detectPRs, checkBadges, programPct } from '../core/logic.js';
 import { currentWeek, sessionId, weekDoneCount } from '../core/schedule.js';
 import { sfx } from '../audio/sfx.js';
+import { imperial, wU, lU, kgToU, uToKg, cmToU, uToCm, fmtBW, fmtLen, fmtLoad, loadStep } from '../core/units.js';
 import { h, icon, openSheet, toast, restStart, restStop, runSegments, tilt, countUp } from '../ui/kit.js';
 import { createRing } from '../three/scenes.js';
 import { openBadge } from '../ui/badgeview.js';
@@ -254,11 +255,11 @@ export function renderWorkout(root, w, key, opts = {}) {
 
     function renderSets() {
       setsBox.replaceChildren();
-      const hdr = h('div', { class: 'set-row hdr' }, h('span', null, 'Set'), showsKg() ? h('span', null, ex.each ? 'kg each' : ex.assisted ? 'kg assist' : 'kg') : h('span'), h('span', null, repUnit() === 's' ? 'seconds' : repUnit()), h('span'));
+      const hdr = h('div', { class: 'set-row hdr' }, h('span', null, 'Set'), showsKg() ? h('span', null, ex.each ? `${wU()} each` : ex.assisted ? `${wU()} assist` : wU()) : h('span'), h('span', null, repUnit() === 's' ? 'seconds' : repUnit()), h('span'));
       setsBox.append(hdr);
       sets.forEach((s, k) => {
         const row = h('div', { class: `set-row${s.done ? ' done' : ''}` });
-        const kgSt = showsKg() ? stepper({ value: s.kg, step: ex.inc || 2.5, label: `Set ${k + 1} weight`, onChange: (v) => { s.kg = v; persist(); } }) : h('div', { class: 'st-na' }, 'BW');
+        const kgSt = showsKg() ? stepper({ value: Number(kgToU(s.kg || 0).toFixed(1)), step: loadStep(ex), label: `Set ${k + 1} weight`, onChange: (v) => { s.kg = uToKg(v); persist(); } }) : h('div', { class: 'st-na' }, 'BW');
         const stepSize = ex.mode === 'time' ? 5 : 1;
         const repSt = stepper({ value: s.reps, step: stepSize, label: `Set ${k + 1} ${repUnit()}`, onChange: (v) => { s.reps = v; persist(); } });
         const chk = h('button', { class: 'chk', 'aria-label': `Set ${k + 1} done`, 'aria-pressed': String(s.done), onclick: () => toggleSet(k, row, chk) }, icon('check', 22));
@@ -356,11 +357,11 @@ export function renderWorkout(root, w, key, opts = {}) {
     const attempts = ses()?.slots?.[i]?.attempts || Array(slot.attempts).fill(0);
     const bestEl = h('div', { class: 'jt-best' });
     const inputs = attempts.map((v, k) => {
-      const input = h('input', { class: 'jt-in', type: 'text', inputmode: 'decimal', 'aria-label': `Attempt ${k + 1} height in cm`, placeholder: 'cm', value: v ? String(v) : '' });
-      input.addEventListener('input', () => { attempts[k] = parseFloat(input.value.replace(',', '.')) || 0; upd(); });
+      const input = h('input', { class: 'jt-in', type: 'text', inputmode: 'decimal', 'aria-label': `Attempt ${k + 1} height in ${lU()}`, placeholder: lU(), value: v ? String(Number(cmToU(v).toFixed(1))) : '' });
+      input.addEventListener('input', () => { attempts[k] = uToCm(parseFloat(input.value.replace(',', '.')) || 0); upd(); });
       return input;
     });
-    const upd = () => { const b = Math.max(0, ...attempts); bestEl.replaceChildren(h('span', { class: 'big-num' }, b ? fmtNum(b) : '–'), h('span', { class: 'muted' }, 'cm best')); };
+    const upd = () => { const b = Math.max(0, ...attempts); bestEl.replaceChildren(h('span', { class: 'big-num' }, b ? fmtNum(cmToU(b)) : '–'), h('span', { class: 'muted' }, `${lU()} best`)); };
     upd();
     const saveBtn = h('button', { class: 'btn primary', onclick: () => {
       if (guard()) return;
@@ -375,14 +376,14 @@ export function renderWorkout(root, w, key, opts = {}) {
       });
       refreshProgress();
       const b0 = store.get().jumps.filter((j) => j.week !== w).sort((a, c) => (a.date < c.date ? -1 : 1))[0];
-      toast(b0 ? `Saved: ${fmtNum(best)} cm (${best - b0.cm >= 0 ? '+' : ''}${fmtNum(best - b0.cm)} vs first test)` : `Saved: ${fmtNum(best)} cm. Your baseline!`);
+      toast(b0 ? `Saved: ${fmtLen(best)} (${best - b0.cm >= 0 ? '+' : '−'}${fmtLen(Math.abs(best - b0.cm))} vs first test)` : `Saved: ${fmtLen(best)}. Your baseline!`);
     } }, 'Save jump result');
     return h('article', { class: 'card ex' },
       h('div', { class: 'ex-title' }, h('span', { class: 'ss-tag' }, 'TEST'), h('h3', null, 'Vertical jump test')),
       h('ul', { class: 'cues' }, exercises['jump-test'].cues.map((c) => h('li', null, c)), slot.note && h('li', { class: 'note' }, slot.note)),
       h('div', { class: 'jt-grid' }, inputs),
       bestEl,
-      prior.length ? h('p', { class: 'muted small' }, `Previous: ${prior.sort((a, c) => (a.date < c.date ? -1 : 1)).map((j) => `${fmtNum(j.cm)} cm (wk ${j.week})`).join(', ')}`) : null,
+      prior.length ? h('p', { class: 'muted small' }, `Previous: ${prior.sort((a, c) => (a.date < c.date ? -1 : 1)).map((j) => `${fmtLen(j.cm)} (wk ${j.week})`).join(', ')}`) : null,
       saveBtn);
   }
 
@@ -425,8 +426,8 @@ export function celebrate({ summary, prs, fresh, before, after, w, key }) {
     h('h1', { class: 'display-xl center' }, 'Workout complete'),
     ringBox,
     h('p', { class: 'center msg' }, msg),
-    h('div', { class: 'cel-stats' }, num(summary.sets, 'sets'), num(summary.vol, 'kg lifted'), num(summary.minutes, 'minutes')),
-    prs.length ? h('div', { class: 'cel-pr' }, h('b', null, prs.length === 1 ? 'New personal best' : `${prs.length} new personal bests`), h('span', null, prs.map((p) => `${exercises[p.ex].name} ${fmtNum(p.kg)} kg × ${p.reps}`).join(' · '))) : null,
+    h('div', { class: 'cel-stats' }, num(summary.sets, 'sets'), num(Math.round(kgToU(summary.vol)), `${wU()} lifted`), num(summary.minutes, 'minutes')),
+    prs.length ? h('div', { class: 'cel-pr' }, h('b', null, prs.length === 1 ? 'New personal best' : `${prs.length} new personal bests`), h('span', null, prs.map((p) => `${exercises[p.ex].name} ${fmtLoad(p.kg)} × ${p.reps}`).join(' · '))) : null,
     fresh.length ? h('div', { class: 'cel-badges' }, h('span', { class: 'eyebrow' }, 'Badge unlocked'), fresh.map((b) => h('button', { class: 'badge-chip', onclick: () => openBadge(b, true) }, h('span', { class: 'bg-glyph' }, b.glyph), h('span', null, b.name)))) : null,
     h('button', { class: 'btn primary big', onclick: () => { ring.dispose(); overlay.remove(); document.body.classList.remove('no-scroll'); location.hash = '#/today'; } }, 'Back to dashboard'));
   document.body.append(overlay);

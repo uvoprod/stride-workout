@@ -8,6 +8,7 @@ import { applySteps } from '../core/stepsApply.js';
 import { syncCard } from '../ui/syncview.js';
 import { FEATURE_DEFS, feature, setFeature } from '../core/features.js';
 import { openUsualDays } from './week.js';
+import { imperial, kgToU, uToKg, wU } from '../core/units.js';
 
 export function renderMe(root) {
   const state = store.get();
@@ -21,18 +22,18 @@ export function renderMe(root) {
   // profile
   const name = h('input', { class: 'txt-in', type: 'text', value: p.name || '', placeholder: 'Your name (optional)', 'aria-label': 'Name' });
   const startDate = h('input', { class: 'txt-in', type: 'date', value: p.startDate, 'aria-label': 'Programme start date' });
-  const startW = h('input', { class: 'txt-in', type: 'text', inputmode: 'decimal', value: p.startWeight || '', 'aria-label': 'Starting weight in kg' });
+  const startW = h('input', { class: 'txt-in', type: 'text', inputmode: 'decimal', value: p.startWeight ? String(Number(kgToU(p.startWeight).toFixed(1))) : '', 'aria-label': `Starting weight in ${wU()}` });
   const save = () => store.update((s) => {
     s.profile.name = name.value.trim();
     if (startDate.value) s.profile.startDate = startDate.value;
     const w = parseFloat(startW.value.replace(',', '.'));
-    if (w) s.profile.startWeight = w;
+    if (w) s.profile.startWeight = uToKg(w);
   });
   [name, startDate, startW].forEach((i) => i.addEventListener('change', () => { save(); toast('Saved'); }));
   wrap.append(h('section', { class: 'card' }, h('div', { class: 'sec-head' }, h('h2', null, 'Profile')),
     h('label', { class: 'field' }, h('span', { class: 'eyebrow' }, 'Name'), name),
     h('label', { class: 'field' }, h('span', { class: 'eyebrow' }, 'Programme start date'), startDate),
-    h('label', { class: 'field' }, h('span', { class: 'eyebrow' }, 'Starting weight (kg)'), startW),
+    h('label', { class: 'field' }, h('span', { class: 'eyebrow' }, `Starting weight (${wU()})`), startW),
     h('p', { class: 'muted small' }, 'Changing the start date shifts every week of the plan. Your logged sessions stay.')));
 
   // training days
@@ -47,6 +48,10 @@ export function renderMe(root) {
   wrap.append(h('section', { class: 'card' }, h('div', { class: 'sec-head' }, h('h2', null, 'What to show')),
     FEATURE_DEFS.map((f) => toggleRow(f.label, f.sub, feature(f.id), (v) => { setFeature(f.id, v); dispatchEvent(new CustomEvent('stride:nav')); })),
     h('p', { class: 'muted small' }, 'Turning something off only hides it. Nothing you logged is deleted.')));
+
+  // units
+  const unitSeg = h('div', { class: 'seg two' }, [['imperial', 'lb · inches'], ['metric', 'kg · cm']].map(([k, l]) => h('button', { class: `seg-btn${(imperial() ? 'imperial' : 'metric') === k ? ' on' : ''}`, 'aria-pressed': String((imperial() ? 'imperial' : 'metric') === k), onclick: () => { store.update((s) => { s.settings.units = k; }); rerender(); } }, l)));
+  wrap.append(h('section', { class: 'card' }, h('div', { class: 'sec-head' }, h('h2', null, 'Units')), unitSeg, h('p', { class: 'muted small' }, 'Only changes how numbers are shown. Your logged data stays exactly the same.')));
 
   // sound
   const sound = toggleRow('Sounds', 'Check-off blips, timer beeps, finish chime', state.settings.sound, (v) => setSound(v));

@@ -12,10 +12,11 @@ import { h, icon, openSheet, runSegments, tilt, toast } from '../ui/kit.js';
 import { createRing } from '../three/scenes.js';
 import { renderWorkout, stretchSegments } from './workout.js';
 import { sfx } from '../audio/sfx.js';
+import { imperial, wU, lU, kgToU, uToKg, cmToU, uToCm, fmtBW, fmtLen, fmtLoad, loadStep } from '../core/units.js';
 import { dailyTargets, dayTotals } from '../core/food.js';
 import { feature } from '../core/features.js';
 import { isConnected } from '../core/sync.js';
-import { openMoveSheet } from '../ui/movesheet.js';
+import { pushBack, totalShift } from '../core/schedule.js';
 
 export function weeksState(state, w) {
   return Array.from({ length: 12 }, (_, i) => (weekDoneCount(state, i + 1) === 3 ? 'done' : i + 1 === w ? 'current' : ''));
@@ -74,15 +75,18 @@ export function renderToday(root, cleanups) {
     wrap.append(h('div', { class: 'card' }, h('h2', null, 'Twelve weeks done'), h('p', { class: 'muted' }, 'You finished the programme. Check your Progress tab for the full story, and think about what you want next.'), h('a', { class: 'btn primary', href: '#/progress' }, 'See progress')));
   } else {
     const e = view.entry;
-    const missed = view.plan.filter((x) => x.key && !x.optional && x.date < now && !isDone(state, w, x.key));
-    if (missed.length) {
-      wrap.append(h('div', { class: 'note-card' }, h('b', null, `${getWeek(w).days[missed[0].key].title} is still open.`), h('span', null, ' Missed sessions are never lost. Fit it into a rest day this week.'), h('a', { class: 'link-btn', href: `#/session/${w}/${missed[0].key}` }, `Open ${getWeek(w).days[missed[0].key].title}`)));
+    const shift = totalShift(state, now);
+    if (e?.key && !e.optional && e.shifted > 0 && !e.done) {
+      wrap.append(h('div', { class: 'note-card' }, h('b', null, `${getWeek(e.week).days[e.key].title} slid to today.`), h('span', null, ` The plan waits for you: everything after it moved back too, so you finish ${shift} day${shift === 1 ? '' : 's'} later. Nothing is lost.`)));
     }
     if (e?.key) {
-      if (!isDone(state, w, e.key)) wrap.append(h('button', { class: 'link-btn move-link', onclick: () => openMoveSheet(w, e.key) }, icon('week', 18), ' Not today? Move this session'));
+      if (!e.done && !e.optional) wrap.append(h('button', { class: 'link-btn move-link', onclick: () => {
+        store.update((s) => pushBack(s, now)); sfx.tick();
+        toast('Pushed back a day. Everything after moves too.', 3500); dispatchEvent(new HashChangeEvent('hashchange'));
+      } }, icon('week', 18), ' Not today? Push the plan back a day'));
       const holder = h('div');
       wrap.append(holder);
-      renderWorkout(holder, w, e.key);
+      renderWorkout(holder, e.week, e.key);
     } else {
       wrap.append(restDay(state, view, now));
     }
@@ -99,19 +103,16 @@ export function renderToday(root, cleanups) {
 const stat = (ic, n, label) => h('div', { class: 'hstat' }, icon(ic, 18), h('b', null, String(n)), h('span', null, label));
 
 function restDay(state, view, now) {
-  const { week: w, plan } = view;
-  const next = plan.find((x) => x.key && !isDone(state, w, x.key) && x.date > now);
-  const open = plan.find((x) => x.key && !x.optional && !isDone(state, w, x.key) && x.date <= now);
-  const cond = plan.find((x) => x.key === 'cond' && !isDone(state, w, 'cond'));
+  const next = view.next;
+  const nextCore = next && next.optional ? null : next;
   const c = h('section', { class: 'card rest' },
     h('div', { class: 'eyebrow' }, 'Rest day'),
     h('h2', { class: 'display-l' }, 'Recover. Walk. Eat well.'),
-    h('p', { class: 'muted' }, next ? `Next up: ${getWeek(w).days[next.key].title} on ${fmtDay(next.date)}.` : 'No sessions left this week.'),
+    h('p', { class: 'muted' }, next ? `Next up: ${getWeek(next.week).days[next.key].title} on ${fmtDay(next.date, { weekday: 'long', day: 'numeric', month: 'short' })}.` : 'Nothing left to do.'),
     h('div', { class: 'row-actions' },
       h('button', { class: 'btn primary', onclick: () => { sfx.unlock(); runSegments(mobility.title, stretchSegments(mobility.moves)); } }, icon('stretch', 18), ' Mobility reset · 6 min'),
-      open && h('a', { class: 'btn', href: `#/session/${w}/${open.key}` }, `Train ${getWeek(w).days[open.key].title} anyway`),
-      !open && next && next.key !== 'cond' && h('a', { class: 'btn', href: `#/session/${w}/${next.key}` }, `Do ${getWeek(w).days[next.key].title} early`),
-      cond && h('a', { class: 'btn', href: `#/session/${w}/cond` }, 'Optional conditioning')));
+      nextCore && h('a', { class: 'btn', href: `#/session/${nextCore.week}/${nextCore.key}` }, `Do ${getWeek(nextCore.week).days[nextCore.key].title} today instead`),
+      next?.optional && h('a', { class: 'btn', href: `#/session/${next.week}/cond` }, 'Optional conditioning')));
   c.append(h('ul', { class: 'stretch-list compact' }, mobility.moves.map((s) => h('li', null, h('div', null, h('b', null, s.name)), h('span', { class: 'hold' }, `${s.hold} s${s.sides === 2 ? ' × 2' : ''}`)))));
   return c;
 }
@@ -138,11 +139,11 @@ export function checkin(state, now, view) {
 
   // weight
   const wt = state.weights[now];
-  const wIn = h('input', { class: 'num-in', type: 'text', inputmode: 'decimal', 'aria-label': 'Body weight in kilograms', placeholder: 'kg', value: wt ? String(wt) : '' });
+  const wIn = h('input', { class: 'num-in', type: 'text', inputmode: 'decimal', 'aria-label': `Body weight in ${wU()}`, placeholder: wU(), value: wt ? String(Number(kgToU(wt).toFixed(1))) : '' });
   const saveW = () => {
     const v = parseFloat(wIn.value.replace(',', '.'));
-    if (!v || v < 30 || v > 250) { toast('Enter your weight in kg.'); return; }
-    store.update((s) => { s.weights[now] = v; });
+    if (!v || uToKg(v) < 30 || uToKg(v) > 250) { toast(`Enter your weight in ${wU()}.`); return; }
+    store.update((s) => { s.weights[now] = uToKg(v); });
     sfx.tick();
     toast('Logged. Only your 7-day trend matters.');
   };
@@ -150,11 +151,11 @@ export function checkin(state, now, view) {
 
   // waist
   if (w && waistDue(state, w)) {
-    const cm = h('input', { class: 'num-in', type: 'text', inputmode: 'decimal', 'aria-label': 'Waist in centimetres', placeholder: 'cm' });
+    const cm = h('input', { class: 'num-in', type: 'text', inputmode: 'decimal', 'aria-label': `Waist in ${lU()}`, placeholder: lU() });
     card.append(h('div', { class: 'ci-row due' }, h('div', { class: 'ci-label' }, icon('dumbbell', 20), h('div', null, h('b', null, 'Waist check-in due'), h('span', { class: 'muted' }, 'Relaxed, at the belly button'))), cm, h('button', { class: 'btn small', onclick: () => {
       const v = parseFloat(cm.value.replace(',', '.'));
-      if (!v || v < 40 || v > 200) { toast('Enter your waist in cm.'); return; }
-      store.update((s) => { s.waist[now] = v; checkBadges(s); });
+      if (!v || uToCm(v) < 40 || uToCm(v) > 200) { toast(`Enter your waist in ${lU()}.`); return; }
+      store.update((s) => { s.waist[now] = uToCm(v); checkBadges(s); });
       sfx.set(2); toast('Waist logged'); cm.disabled = true;
     } }, 'Save')));
   }

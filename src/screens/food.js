@@ -7,6 +7,7 @@ import { fmtNum } from '../core/util.js';
 import { addItems, dailyTargets, dayItems, dayTotals, estimateMeal, fileToJpeg, forgetMeal, getDeficit, getKey, getModel, mealForNow, mealKcal, rememberMeal, removeItem, removeItems, setKey, updateItem } from '../core/food.js';
 import { h, icon, openSheet, toast } from '../ui/kit.js';
 import { sfx } from '../audio/sfx.js';
+import { imperial, kgToU, parseHeight, showHeight, uToKg, wU } from '../core/units.js';
 
 const MEALS = ['Breakfast', 'Lunch', 'Snack', 'Dinner'];
 const WHERE = [['home', 'Home'], ['restaurant', 'Restaurant'], ['street', 'Street / packaged']];
@@ -213,17 +214,17 @@ export function renderFood(root) {
 function openSettings(after) {
   const p = store.get().profile;
   const key = h('input', { class: 'txt-in', type: 'password', autocomplete: 'off', placeholder: 'sk-ant-…', value: getKey(), 'aria-label': 'Claude API key' });
-  const height = h('input', { class: 'txt-in', type: 'text', inputmode: 'numeric', placeholder: 'Height in cm', value: p.heightCm || '', 'aria-label': 'Height in cm' });
+  const height = h('input', { class: 'txt-in', type: 'text', inputmode: imperial() ? 'text' : 'numeric', placeholder: imperial() ? `e.g. 5'10` : 'Height in cm', value: showHeight(p.heightCm), 'aria-label': 'Height' });
   const age = h('input', { class: 'txt-in', type: 'text', inputmode: 'numeric', placeholder: 'Age in years', value: p.age || '', 'aria-label': 'Age in years' });
   const needWeight = !p.startWeight && !Object.keys(store.get().weights).length;
-  const wt = h('input', { class: 'txt-in', type: 'text', inputmode: 'decimal', placeholder: 'Weight in kg', 'aria-label': 'Weight in kg' });
+  const wt = h('input', { class: 'txt-in', type: 'text', inputmode: 'decimal', placeholder: `Weight in ${wU()}`, 'aria-label': `Weight in ${wU()}` });
   const model = h('select', { class: 'txt-in', 'aria-label': 'AI model' }, models.map((m) => h('option', { value: m.id, selected: m.id === getModel() }, m.label)));
   const def = h('b', { class: 'display-l' }, `${getDeficit()}`);
   const slider = h('input', { type: 'range', min: targets.deficitMin, max: targets.deficitMax, step: 50, value: getDeficit(), 'aria-label': 'Daily calorie deficit', class: 'range' });
   const review = h('button', { class: 'switch', role: 'switch', 'aria-checked': String(!!store.get().settings.reviewFood), 'aria-label': 'Check AI estimates before logging', onclick: () => { const v = review.getAttribute('aria-checked') !== 'true'; review.setAttribute('aria-checked', String(v)); store.update((s) => { s.settings.reviewFood = v; }); } }, h('i'));
   const prev = h('p', { class: 'muted' });
   const calc = () => {
-    store.update((s) => { s.settings.deficit = Number(slider.value); const hh = parseInt(height.value, 10); if (hh >= 120 && hh <= 230) s.profile.heightCm = hh; const aa = parseInt(age.value, 10); if (aa >= 10 && aa <= 90) s.profile.age = aa; const ww = parseFloat(wt.value.replace(',', '.')); if (needWeight && ww >= 30 && ww <= 250) s.profile.startWeight = ww; });
+    store.update((s) => { s.settings.deficit = Number(slider.value); const hh = parseHeight(height.value); if (hh >= 120 && hh <= 230) s.profile.heightCm = Math.round(hh); const aa = parseInt(age.value, 10); if (aa >= 10 && aa <= 90) s.profile.age = aa; const ww = uToKg(parseFloat(wt.value.replace(',', '.')) || 0); if (needWeight && ww >= 30 && ww <= 250) s.profile.startWeight = ww; });
     const t = dailyTargets();
     def.textContent = slider.value;
     prev.textContent = t.ready ? `Estimated maintenance ${t.maintenance.toLocaleString()} kcal. Your daily target: about ${t.kcal.toLocaleString()} kcal, protein about ${t.protein} g.` : `Add your ${t.missing.join(', ')} to see your daily target.`;
@@ -231,12 +232,12 @@ function openSettings(after) {
   slider.addEventListener('input', calc); [height, age, wt].forEach((i) => i.addEventListener('change', calc));
   calc();
   const sh = openSheet('Targets & AI', [
-    h('label', { class: 'field' }, h('span', { class: 'eyebrow' }, 'Height (cm)'), height),
+    h('label', { class: 'field' }, h('span', { class: 'eyebrow' }, imperial() ? `Height (feet'inches)` : 'Height (cm)'), height),
     h('label', { class: 'field' }, h('span', { class: 'eyebrow' }, 'Age'), age),
-    needWeight ? h('label', { class: 'field' }, h('span', { class: 'eyebrow' }, 'Weight (kg)'), wt) : null,
+    needWeight ? h('label', { class: 'field' }, h('span', { class: 'eyebrow' }, `Weight (${wU()})`), wt) : null,
     h('div', { class: 'field' }, h('span', { class: 'eyebrow' }, 'Daily deficit (kcal below maintenance)'), h('div', { class: 'row-between' }, slider, def)),
     prev,
-    h('p', { class: 'muted small' }, `Capped at ${targets.deficitMax} kcal, and the target never goes below your resting needs. A steady 0.25–0.5 kg a week is the goal. Teens are still growing: eat enough protein and never skip meals.`),
+    h('p', { class: 'muted small' }, `Capped at ${targets.deficitMax} kcal, and the target never goes below your resting needs. A steady ${imperial() ? '0.5–1 lb' : '0.25–0.5 kg'} a week is the goal. Teens are still growing: eat enough protein and never skip meals.`),
     h('div', { class: 'sec-head' }, h('h2', null, 'AI logging')),
     h('p', { class: 'muted' }, 'Type or photograph what you ate and tap Log it: Claude estimates it and it goes straight into your log. Needs an API key from console.anthropic.com. The key stays on this device only (not synced, not in backups) and is sent only to Anthropic.'),
     h('label', { class: 'field' }, h('span', { class: 'eyebrow' }, 'Claude API key'), key),
