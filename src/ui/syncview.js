@@ -45,8 +45,10 @@ export function syncCard(rerender) {
   }
   const cfg = getConfig();
   const line = h('p', { class: 'sync-line' });
-  const off = onStatus((st) => {
-    if (!line.isConnected && off) { off(); return; }
+  let off = null, painted = false;
+  off = onStatus((st) => {
+    if (painted && !line.isConnected) { off?.(); return; }
+    painted = true;
     const txt = st.state === 'syncing' ? 'Syncing…' : st.state === 'error' ? `Problem: ${st.message}` : st.state === 'offline' ? 'Offline. Will sync when you are back online.' : `Synced ${ago(getConfig()?.lastSync)}`;
     line.className = `sync-line ${st.state}`;
     line.replaceChildren(icon('cloud', 18), ' ', txt);
