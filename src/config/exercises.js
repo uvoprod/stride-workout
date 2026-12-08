@@ -269,3 +269,8 @@ export const exercises = {
 
 // Moves used inside Conditioning circuits (same ids as above)
 export const getExercise = (id) => exercises[id];
+
+// ── Athletic programme additions (see exercises-athletic.js) ────────────────
+import { newExercises, extraDetails } from './exercises-athletic.js';
+Object.assign(exercises, newExercises);
+for (const [id, extra] of Object.entries(extraDetails)) if (exercises[id]) Object.assign(exercises[id], extra);

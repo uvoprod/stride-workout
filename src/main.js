@@ -9,9 +9,12 @@ import { renderWeek } from './screens/week.js';
 import { renderProgress } from './screens/progress.js';
 import { renderJournal } from './screens/journal.js';
 import { renderMe } from './screens/me.js';
-import { renderFood } from './screens/food.js';
 import { renderOnboarding } from './screens/onboarding.js';
+import { renderDemos } from './screens/demos.js';
 import { renderWorkout } from './screens/workout.js';
+import { renderSession } from './screens/session.js';
+import { migrate } from './core/athletic.js';
+import { ORDER } from './config/program.js';
 import { getWeek } from './config/weeks/index.js';
 import { registerSW } from 'virtual:pwa-register';
 import { applySteps } from './core/stepsApply.js';
@@ -35,7 +38,7 @@ const TABS = [
   { id: 'today', label: 'Today', icon: 'today' },
   { id: 'week', label: 'Week', icon: 'week' },
   { id: 'progress', label: 'Progress', icon: 'progress' },
-  { id: 'food', label: 'Food', icon: 'food' },
+  { id: 'demos', label: 'Library', icon: 'dumbbell' },
   { id: 'journal', label: 'Journal', icon: 'journal' },
   { id: 'me', label: 'Me', icon: 'me' },
 ];
@@ -93,7 +96,14 @@ function route() {
   if (location.hash.startsWith('#/import')) setTimeout(handleImportLink, 0);
   const [, page = 'today', a, b] = location.hash.split('/');
   let active = page;
-  if (page === 'session' && getWeek(Number(a))?.days[b]) {
+  if (state.profile && !state.program) store.update((s) => migrate(s));
+  if (page === 's' && Number(a) >= 1 && Number(a) <= 12 && ORDER.includes(b)) {
+    active = 'week';
+    main.append(h('a', { class: 'back-link', href: '#/week' }, icon('back', 18), ' Week'));
+    const holder = h('div', { class: 'screen' });
+    main.append(holder);
+    renderSession(holder, Number(a), b);
+  } else if (page === 'session' && getWeek(Number(a))?.days[b]) {
     active = 'week';
     main.append(h('a', { class: 'back-link', href: '#/week' }, icon('back', 18), ' Week'));
     const holder = h('div', { class: 'screen' });
@@ -101,9 +111,9 @@ function route() {
     renderWorkout(holder, Number(a), b);
   } else if (page === 'week') renderWeek(main);
   else if (page === 'progress') renderProgress(main);
-  else if (page === 'food') renderFood(main);
   else if (page === 'journal' && feature('journal')) renderJournal(main);
   else if (page === 'me') renderMe(main);
+  else if (page === 'demos') { active = 'demos'; renderDemos(main, a, b); }
   else { active = 'today'; renderToday(main, cleanups); }
   currentTab = active === 'journal' && !feature('journal') ? 'today' : active;
   markTab();

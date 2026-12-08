@@ -8,7 +8,10 @@ import { applySteps } from '../core/stepsApply.js';
 import { syncCard } from '../ui/syncview.js';
 import { FEATURE_DEFS, feature, setFeature } from '../core/features.js';
 import { openUsualDays } from './week.js';
-import { imperial, kgToU, uToKg, wU } from '../core/units.js';
+import { imperial } from '../core/units.js';
+import { trainDays, locLabel, equipStatus } from '../core/athletic.js';
+import { EQUIPMENT, LOCATIONS } from '../config/equipment.js';
+const ORDER_WD = [1, 2, 3, 4, 5, 6, 0];
 
 export function renderMe(root) {
   const state = store.get();
@@ -21,28 +24,17 @@ export function renderMe(root) {
 
   // profile
   const name = h('input', { class: 'txt-in', type: 'text', value: p.name || '', placeholder: 'Your name (optional)', 'aria-label': 'Name' });
-  const startDate = h('input', { class: 'txt-in', type: 'date', value: p.startDate, 'aria-label': 'Programme start date' });
-  const startW = h('input', { class: 'txt-in', type: 'text', inputmode: 'decimal', value: p.startWeight ? String(Number(kgToU(p.startWeight).toFixed(1))) : '', 'aria-label': `Starting weight in ${wU()}` });
-  const save = () => store.update((s) => {
-    s.profile.name = name.value.trim();
-    if (startDate.value) s.profile.startDate = startDate.value;
-    const w = parseFloat(startW.value.replace(',', '.'));
-    if (w) s.profile.startWeight = uToKg(w);
-  });
-  [name, startDate, startW].forEach((i) => i.addEventListener('change', () => { save(); toast('Saved'); }));
-  wrap.append(h('section', { class: 'card' }, h('div', { class: 'sec-head' }, h('h2', null, 'Profile')),
-    h('label', { class: 'field' }, h('span', { class: 'eyebrow' }, 'Name'), name),
-    h('label', { class: 'field' }, h('span', { class: 'eyebrow' }, 'Programme start date'), startDate),
-    h('label', { class: 'field' }, h('span', { class: 'eyebrow' }, `Starting weight (${wU()})`), startW),
-    h('p', { class: 'muted small' }, 'Changing the start date shifts every week of the plan. Your logged sessions stay.')));
+  name.addEventListener('change', () => { store.update((s) => { s.profile.name = name.value.trim(); }); toast('Saved'); });
+  wrap.append(h('section', { class: 'card' }, h('div', { class: 'sec-head' }, h('h2', null, 'Profile')), h('label', { class: 'field' }, h('span', { class: 'eyebrow' }, 'Name'), name)));
 
-  // training days
-  const order = [1, 2, 3, 4, 5, 6, 0];
-  const td = [...p.trainDays].sort((x, y) => order.indexOf(x) - order.indexOf(y));
-  wrap.append(h('section', { class: 'card' }, h('div', { class: 'sec-head' }, h('h2', null, 'Training days')),
-    h('p', null, `${td.map((d) => WEEKDAYS[d]).join(' · ')}${p.optionalDay != null ? ` · optional ${WEEKDAYS[p.optionalDay]}` : ''}`, h('span', { class: 'muted small' }, ' (Push, Pull, Legs in that order each week)')),
-    h('p', { class: 'muted small' }, 'Need a different day just this week? Use Move on the Week screen or on Today.'),
-    h('button', { class: 'btn', onclick: () => openUsualDays(rerender) }, icon('week', 18), ' Change my usual days')));
+  // programme: days, locations, equipment
+  const prog = state.program;
+  const days = trainDays(state);
+  wrap.append(h('section', { class: 'card' }, h('div', { class: 'sec-head' }, h('h2', null, 'Training')),
+    h('p', null, h('b', null, 'Athletic Base · 12 weeks'), h('span', { class: 'muted small' }, ` · started ${prog?.start || ''}`)),
+    h('p', { class: 'muted' }, ORDER_WD.filter((d) => days.includes(d)).map((d) => `${WEEKDAYS[d]} (${locLabel(prog?.locs?.[d] || 'goodlife')})`).join(' · ')),
+    h('div', { class: 'row-actions' }, h('button', { class: 'btn', onclick: () => openUsualDays(rerender) }, icon('week', 18), ' Days and locations'), h('a', { class: 'btn', href: '#/demos' }, icon('dumbbell', 18), ' Exercise library'))));
+  wrap.append(equipmentCard(state, rerender));
 
   // what to show
   wrap.append(h('section', { class: 'card' }, h('div', { class: 'sec-head' }, h('h2', null, 'What to show')),
@@ -106,4 +98,22 @@ export function renderMe(root) {
 function toggleRow(title, sub, on, onChange) {
   const b = h('button', { class: 'switch', role: 'switch', 'aria-checked': String(on), 'aria-label': title, onclick: () => { const v = b.getAttribute('aria-checked') !== 'true'; b.setAttribute('aria-checked', String(v)); onChange(v); } }, h('i'));
   return h('div', { class: 'toggle-row' }, h('div', null, h('b', null, title), h('span', { class: 'muted small' }, sub)), b);
+}
+
+function equipmentCard(state, rerender) {
+  let loc = sessionStorage.getItem('stride.eqloc') || 'goodlife';
+  const box = h('div');
+  const draw = () => {
+    const s = store.get();
+    box.replaceChildren(
+      h('div', { class: 'seg three-loc' }, LOCATIONS.map((l) => h('button', { class: `seg-btn${l.id === loc ? ' on' : ''}`, onclick: () => { loc = l.id; sessionStorage.setItem('stride.eqloc', loc); draw(); } }, l.label.replace(' gym', '')))),
+      h('p', { class: 'muted small' }, LOCATIONS.find((l) => l.id === loc).note),
+      h('div', { class: 'eq-list' }, EQUIPMENT.map((e) => {
+        const st = equipStatus(s, loc, e.id);
+        return h('div', { class: 'eq-row' }, h('span', null, e.label), h('div', { class: 'seg eq3' }, [['yes', 'Yes'], ['unknown', '?'], ['no', 'No']].map(([v, l]) => h('button', { class: `seg-btn${st === v ? ' on' : ''}`, 'aria-pressed': String(st === v), 'aria-label': `${e.label}: ${l}`, onclick: () => { store.update((x) => { x.equip ||= {}; x.equip[loc] = { ...(x.equip[loc] || {}), [e.id]: v }; }); draw(); } }, l))));
+      })));
+  };
+  draw();
+  return h('section', { class: 'card' }, h('div', { class: 'sec-head' }, h('h2', null, 'Equipment')),
+    h('p', { class: 'muted' }, 'Tell the app what each place has. "?" means not sure: those exercises still show, marked so you can swap if needed. Nothing is assumed.'), box);
 }

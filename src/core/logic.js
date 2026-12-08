@@ -6,6 +6,8 @@ import { CORE, TOTAL_WEEKS, allSessionsDone, coreSessionsDone, currentWeek, entr
 import { avg, e1rm, fmtNum, roundTo } from './util.js';
 import { habits as habitDefs } from '../config/content.js';
 import { fmtLoad, fmtBW, fmtLen, kgToU, loadStep, roundLoad, uToKg } from './units.js';
+import { doneCount, isDoneA, jumpTests } from './athletic.js';
+import { ORDER } from '../config/program.js';
 
 // ── History & progression ───────────────────────────────────────────────────
 export function history(state, exId) {
@@ -55,6 +57,9 @@ export function suggest(state, exId, slot, deload) {
   const topSets = last.sets.filter((s) => (s.kg || 0) === t);
   const hitTop = last.sets.length >= Math.min(2, slot.sets) && last.sets.every((s) => s.reps >= hi);
   const missedLo = (h) => h.sets.some((s) => s.reps < lo);
+  const minRir = (h) => { const r = h.sets.map((x) => x.rir).filter((x) => x != null); return r.length ? Math.min(...r) : null; };
+  const isHard = (h) => h.effort === 'hard' || (minRir(h) != null && minRir(h) <= 1);
+  const isEasy = (h) => h?.effort === 'easy' || (h && minRir(h) != null && minRir(h) >= 4);
 
   if (deload) {
     const d = roundLoad(t * 0.85, ex);
@@ -64,16 +69,16 @@ export function suggest(state, exId, slot, deload) {
     const d = roundLoad(t * 0.92, ex);
     return { kg: d, reps: lo, action: 'drop', reason: `You fell short twice at ${W(t)}. Drop a little to ${W(d)} and rebuild.` };
   }
-  if (hitTop && last.effort !== 'hard') {
+  if (hitTop && !isHard(last)) {
     const next = bump(t);
     return { kg: next, reps: lo, action: 'add', reason: ex.assisted ? `You hit ${hi} reps on every set. Use less assistance: ${W(next)}.` : `You hit ${hi} reps on every set. Add weight: ${W(next)}.` };
   }
-  if (last.effort === 'easy' && prev?.effort === 'easy') {
+  if (isEasy(last) && isEasy(prev)) {
     const next = bump(t);
     return { kg: next, reps: lo, action: 'add', reason: `Felt easy twice in a row. Try ${W(next)}.` };
   }
   const bestReps = Math.max(...topSets.map((s) => s.reps || 0));
-  if (hitTop && last.effort === 'hard') {
+  if (hitTop && isHard(last)) {
     return { kg: roundLoad(t, ex), reps: hi, action: 'hold', reason: `You hit the top reps but it felt hard. Repeat ${W(roundLoad(t, ex))} until it feels solid.` };
   }
   const target = Math.min(hi, bestReps + 1);
@@ -233,6 +238,12 @@ export function badgeEarned(state, rule) {
     case 'waistLost': return (waistDelta(state) ?? 0) <= -rule.cm;
     case 'journal': return journalCount(state) >= rule.n;
     case 'weighIns': return Object.keys(state.weights).length >= rule.n;
+    case 'aSessions': return doneCount(state) >= rule.n;
+    case 'aPr': return (state.prLog || []).some((p) => state.program?.start && p.date >= state.program.start);
+    case 'aFullWeek': for (let w = 1; w <= 12; w++) if (ORDER.every((d) => isDoneA(state, w, d))) return true; return false;
+    case 'blockDone': { const a = (rule.b - 1) * 4 + 1; for (let w = a; w < a + 4; w++) if (!ORDER.every((d) => isDoneA(state, w, d))) return false; return true; }
+    case 'mobilityDays': return Object.keys(state.mobility || {}).length >= rule.n;
+    case 'jumpUp': { const t = jumpTests(state); return t.length > 1 && Math.max(...t.slice(1).map((x) => x.jump)) > t[0].jump; }
     default: return false;
   }
 }

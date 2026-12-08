@@ -3,13 +3,13 @@
 const KEY = 'stride.v1';
 
 // Record collections keyed by date or id. Merged key by key.
-export const COLLECTIONS = ['weights', 'waist', 'sessions', 'journal', 'habits', 'steps', 'food', 'ate', 'badges', 'swaps', 'reschedule', 'skips'];
+export const COLLECTIONS = ['weights', 'waist', 'sessions', 'journal', 'habits', 'steps', 'food', 'ate', 'badges', 'swaps', 'reschedule', 'skips', 'checkins', 'mobility', 'fuel', 'extraCardio'];
 // Whole values merged as one unit (newest wins).
-export const UNITS = ['profile', 'jumps', 'prLog', 'myMeals'];
+export const UNITS = ['profile', 'jumps', 'prLog', 'myMeals', 'program', 'equip', 'jumpTests', 'mobilityTests', 'archive'];
 // Settings that follow you between devices. Sound/vibration stay per device.
 export const SHARED_SETTINGS = ['deficit', 'foodModel', 'features', 'reviewFood', 'units'];
 
-export const DEFAULT_FEATURES = { journal: false, quote: true, badges: true, deficit: true };
+export const DEFAULT_FEATURES = { journal: false, quote: true, badges: true, deficit: false, body: false, steps: true };
 
 const defaults = () => ({
   v: 1,
@@ -29,6 +29,15 @@ const defaults = () => ({
   swaps: {},     // `${week}-${key}-${slot}` -> exercise id
   reschedule: {},// older one-off moves (kept for old data)
   skips: {},     // date -> true: plan pushed back one day from here
+  program: null,  // { id, start, days:[weekdays], locs:{weekday: location} } — Athletic Base
+  equip: {},      // { location: { equipmentKey: 'yes'|'no'|'unknown' } }
+  jumpTests: [],  // { date, week, reach (cm), touches:[cm], jump (cm) }
+  mobilityTests: [], // { date, ktwL, ktwR (cm), reach (cm, + past toes), shoulder: 'pass'|'not yet' }
+  checkins: {},   // date -> { sleep (h), energy 1-5, soreness 1-5 }
+  mobility: {},   // date -> true (daily routine done)
+  fuel: {},       // date -> { protein, carbs, produce, water }
+  extraCardio: {},// date -> minutes of extra easy cardio (walks etc.)
+  archive: {},    // { block1: { program, label, sessions, until } }
   stamps: {},    // 'collection|key' or unit name -> ms timestamp of last change
   settings: { sound: true, haptics: true, features: { ...DEFAULT_FEATURES } },
 });

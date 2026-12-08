@@ -1,116 +1,149 @@
+// Progress: consistency, strength, jump, conditioning, mobility, recovery. Body weight only if switched on.
 import * as store from '../core/store.js';
 import { exercises } from '../config/exercises.js';
 import { badges } from '../config/badges.js';
-import { diffDays, fmtShort, today } from '../core/dates.js';
+import { addDays, diffDays, fmtShort, fmtDay, today } from '../core/dates.js';
 import { fmtNum } from '../core/util.js';
-import { allSessionsDone, coreSessionsDone, currentWeek } from '../core/schedule.js';
-import { checkBadges, history, jumpSeries, liftSeries, liftsWithData, waistDue, waistSeries, weightSummary, habitStreak, sessionStreak } from '../core/logic.js';
-import { h, icon, lineChart, tilt, toast } from '../ui/kit.js';
+import { liftSeries, liftsWithData, weightSummary, history } from '../core/logic.js';
+import { weekConsistency, cardioWeekly, jumpTests, doneCount, getSess } from '../core/athletic.js';
+import { getWeek } from '../config/weeks/index.js';
+import { kgToU, uToKg, wU, lU, cmToU, uToCm, fmtLen, fmtLoad } from '../core/units.js';
+import { feature } from '../core/features.js';
+import { h, icon, lineChart, barChart, tilt, toast } from '../ui/kit.js';
 import { openBadge } from '../ui/badgeview.js';
 import { sfx } from '../audio/sfx.js';
-import { imperial, wU, lU, kgToU, uToKg, cmToU, uToCm, fmtBW, fmtLen, fmtLoad, loadStep } from '../core/units.js';
-import { energyCard } from './energy.js';
-import { feature } from '../core/features.js';
 
 let lift = null;
 
 export function renderProgress(root) {
-  const state = store.get();
+  const s = store.get();
   const wrap = h('div', { class: 'screen progress' });
   root.append(wrap);
-  wrap.append(h('header', { class: 'top' }, h('div', { class: 'eyebrow' }, 'Progress'), h('h1', { class: 'display-l' }, 'The long game')));
-  const start = state.profile.startDate;
+  const rerender = () => { const p = wrap.parentElement; const y = scrollY; wrap.remove(); renderProgress(p); scrollTo(0, y); };
+  const start = s.program?.start || s.profile.startDate;
   const xDay = (d) => diffDays(d, start);
-  const xTicks = (maxDay) => { const t = []; for (let d = 0; d <= maxDay; d += 14) t.push({ x: d, label: `W${Math.floor(d / 7) + 1}` }); return t; };
+  const ticks = (max) => { const t = []; for (let d = 0; d <= max; d += 14) t.push({ x: d, label: `W${Math.floor(d / 7) + 1}` }); return t; };
+  wrap.append(h('header', { class: 'top' }, h('div', { class: 'eyebrow' }, 'Progress'), h('h1', { class: 'display-l' }, 'Getting athletic')));
 
-  // ── weight trend ──
-  const ws = weightSummary(state);
-  const wIn = h('input', { class: 'num-in', type: 'text', inputmode: 'decimal', placeholder: wU(), 'aria-label': `Weight today in ${wU()}`, value: state.weights[today()] ? String(Number(kgToU(state.weights[today()]).toFixed(1))) : '' });
-  const wCard = h('section', { class: 'card' },
-    h('div', { class: 'sec-head' }, h('h2', null, 'Body weight trend')),
-    h('div', { class: 'metric' },
-      h('span', { class: 'display-xl' }, ws.now != null ? fmtNum(kgToU(ws.now)) : '–', h('small', null, ` ${wU()}`)),
-      ws.change != null && ws.enough ? h('span', { class: `delta ${ws.change <= 0 ? 'good' : ''}` }, `${ws.change > 0 ? '+' : '−'}${fmtBW(Math.abs(ws.change))} since you started`) : h('span', { class: 'muted' }, 'Log a few days and your trend appears.')));
-  if (ws.enough) {
-    const pts = ws.trend.map((t) => ({ x: xDay(t.date), y: kgToU(t.trend) }));
-    const lastDay = Math.max(14, ...pts.map((p) => p.x));
-    const band = [0, lastDay].map((d) => ({ x: d, lo: kgToU(ws.base - 0.5 * (d / 7)), hi: kgToU(ws.base - 0.25 * (d / 7)) }));
-    wCard.append(lineChart({ points: pts, band, xTicks: xTicks(lastDay), yFmt: (v) => fmtNum(v), dots: false, xMin: 0, xMax: lastDay }));
-    wCard.append(h('p', { class: 'muted small' }, `The line is your 7-day average. One heavy day barely moves it. The tinted band is a steady pace of about ${imperial() ? '0.5–1 lb' : '0.25–0.5 kg'} a week. Sitting above it some weeks is normal while you build muscle.`));
-  } else wCard.append(h('p', { class: 'muted small' }, 'Daily numbers are hidden on purpose. Only the 7-day average matters.'));
-  wCard.append(h('div', { class: 'ci-row' }, h('div', { class: 'ci-label' }, h('div', null, h('b', null, 'Today’s weigh-in'))), wIn, h('button', { class: 'btn small', onclick: () => {
-    const v = parseFloat(wIn.value.replace(',', '.'));
-    if (!v || uToKg(v) < 30 || uToKg(v) > 250) { toast(`Enter your weight in ${wU()}.`); return; }
-    store.update((s) => { s.weights[today()] = uToKg(v); });
-    sfx.tick(); toast('Logged'); rerender();
-  } }, 'Save')));
-  wrap.append(wCard);
-  if (feature('deficit')) wrap.append(energyCard(state));
+  // consistency
+  const wc = weekConsistency(s, 8);
+  wrap.append(card('Consistency', [
+    h('div', { class: 'metric' }, h('span', { class: 'display-xl' }, String(doneCount(s)), h('small', null, ' / 48')), h('span', { class: 'muted' }, 'sessions done in this plan')),
+    barChart({ values: wc.map((x) => x.done), max: 4, labels: wc.map((x, i) => (i % 2 === 1 || i === wc.length - 1 ? fmtShort(x.start) : '')) }),
+    h('p', { class: 'muted small' }, 'Sessions per week. Showing up most weeks matters more than any single workout.'),
+  ]));
 
-  // ── waist ──
-  const wa = waistSeries(state);
-  const waCard = h('section', { class: 'card' }, h('div', { class: 'sec-head' }, h('h2', null, 'Waist')));
-  const cw = currentWeek(state);
-  if (wa.length) {
-    const d = wa.length > 1 ? wa[wa.length - 1].cm - wa[0].cm : null;
-    waCard.append(h('div', { class: 'metric' }, h('span', { class: 'display-xl' }, fmtNum(cmToU(wa[wa.length - 1].cm)), h('small', null, ` ${lU()}`)), d != null ? h('span', { class: `delta ${d <= 0 ? 'good' : ''}` }, d === 0 ? 'No change yet' : `${d < 0 ? '−' : '+'}${fmtLen(Math.abs(d))} since week 1`) : h('span', { class: 'muted' }, 'Baseline set')));
-    if (wa.length > 1) waCard.append(lineChart({ points: wa.map((x) => ({ x: xDay(x.date), y: cmToU(x.cm) })), xTicks: xTicks(Math.max(...wa.map((x) => xDay(x.date)), 14)), yFmt: (v) => fmtNum(v, 0), height: 150 }));
-  } else waCard.append(h('p', { class: 'muted' }, 'Measure every 2 weeks: relaxed, at your belly button, same time of day. Waist often moves before the scale does.'));
-  const cm = h('input', { class: 'num-in', type: 'text', inputmode: 'decimal', placeholder: lU(), 'aria-label': `Waist in ${lU()}` });
-  waCard.append(h('div', { class: `ci-row${cw && waistDue(state, cw) ? ' due' : ''}` }, h('div', { class: 'ci-label' }, h('div', null, h('b', null, cw && waistDue(state, cw) ? 'Due this week' : 'Add a measurement'))), cm, h('button', { class: 'btn small', onclick: () => {
-    const v = parseFloat(cm.value.replace(',', '.'));
-    if (!v || uToCm(v) < 40 || uToCm(v) > 200) { toast(`Enter your waist in ${lU()}.`); return; }
-    store.update((s) => { s.waist[today()] = uToCm(v); checkBadges(s); });
-    sfx.set(2); toast('Waist logged'); rerender();
-  } }, 'Save')));
-  wrap.append(waCard);
-
-  // ── strength ──
-  const lifts = liftsWithData(state);
-  const sCard = h('section', { class: 'card' }, h('div', { class: 'sec-head' }, h('h2', null, 'Strength')));
-  if (!lifts.length) sCard.append(h('p', { class: 'muted' }, 'Log weights in your sessions and each lift gets its own chart here.'));
+  // strength
+  const lifts = liftsWithData(s);
+  const sc = card('Strength', []);
+  if (!lifts.length) sc.append(h('p', { class: 'muted' }, 'Log weights in your sessions and each lift gets a trend here.'));
   else {
     if (!lift || !lifts.includes(lift)) lift = lifts[0];
-    sCard.append(h('div', { class: 'lift-chips' }, lifts.slice(0, 12).map((id) => h('button', { class: `chip-btn${id === lift ? ' on' : ''}`, onclick: () => { lift = id; rerender(); } }, exercises[id].name.replace(/ \(.*\)/, '')))));
-    const ser = liftSeries(state, lift);
-    const best = Math.max(...ser.map((x) => x.kg));
-    const prIdx = new Set(state.prLog.filter((p) => p.ex === lift).map((p) => p.date));
-    sCard.append(h('div', { class: 'metric' }, h('span', { class: 'display-xl' }, fmtNum(kgToU(ser[ser.length - 1].kg)), h('small', null, ` ${wU()}${exercises[lift].each ? ' each' : ''}`)), h('span', { class: 'muted' }, `best ${fmtNum(kgToU(best))} ${wU()} · ${ser.length} session${ser.length === 1 ? '' : 's'}`)));
-    if (ser.length > 1) sCard.append(lineChart({ points: ser.map((x) => ({ x: xDay(x.date), y: kgToU(x.kg) })), markers: ser.filter((x) => prIdx.has(x.date)).map((x) => ({ x: xDay(x.date), y: kgToU(x.kg) })), xTicks: xTicks(Math.max(...ser.map((x) => xDay(x.date)), 14)), yFmt: (v) => fmtNum(v, 0), height: 150 }));
-    else sCard.append(h('p', { class: 'muted small' }, 'One more session and the line appears.'));
+    sc.append(h('div', { class: 'lift-chips' }, lifts.slice(0, 14).map((id) => h('button', { class: `chip-btn${id === lift ? ' on' : ''}`, onclick: () => { lift = id; rerender(); } }, exercises[id].name.replace(/ \(.*\)/, '')))));
+    const ser = liftSeries(s, lift);
+    const best = ser.reduce((a, x) => (x.e1rm > a.e1rm ? x : a), ser[0]);
+    const lastS = ser.at(-1);
+    sc.append(h('div', { class: 'metric' }, h('span', { class: 'display-xl' }, `${fmtNum(kgToU(lastS.kg), 0)}`, h('small', null, ` ${wU()} × ${lastS.reps}`)), h('span', { class: 'muted' }, `best set ${fmtLoad(best.kg, exercises[lift])} × ${best.reps}`)));
+    if (ser.length > 1) {
+      const pts = ser.map((x) => ({ x: xDay(x.date), y: kgToU(x.e1rm) }));
+      sc.append(lineChart({ points: pts, xTicks: ticks(Math.max(14, ...pts.map((p) => p.x))), yFmt: (v) => fmtNum(v, 0), height: 150, xMin: Math.min(0, ...pts.map((p) => p.x)) }));
+      sc.append(h('p', { class: 'muted small' }, 'Line = estimated strength from your best set each session (weight and reps together), so adding reps counts as progress too.'));
+    } else sc.append(h('p', { class: 'muted small' }, 'One more session with this lift and the trend appears.'));
   }
-  wrap.append(sCard);
+  wrap.append(sc);
 
-  // ── jump ──
-  const js = jumpSeries(state);
-  const jCard = h('section', { class: 'card' }, h('div', { class: 'sec-head' }, h('h2', null, 'Vertical jump')));
-  if (js.length) {
-    const gain = js.length > 1 ? js[js.length - 1].cm - js[0].cm : null;
-    jCard.append(h('div', { class: 'metric' }, h('span', { class: 'display-xl' }, fmtNum(cmToU(js[js.length - 1].cm)), h('small', null, ` ${lU()}`)), gain != null ? h('span', { class: `delta ${gain >= 0 ? 'good' : ''}` }, `${gain >= 0 ? '+' : '−'}${fmtLen(Math.abs(gain))} vs first test`) : h('span', { class: 'muted' }, 'Baseline set')));
-    jCard.append(h('ul', { class: 'jump-list' }, js.map((j) => h('li', null, h('span', null, `Week ${j.week}`), h('span', { class: 'muted' }, fmtShort(j.date)), h('b', null, fmtLen(j.cm))))));
-  } else jCard.append(h('p', { class: 'muted' }, 'Tests happen on your Legs + Jump day in weeks 1, 4, 8 and 12. Results show up here.'));
-  wrap.append(jCard);
+  // jump
+  const jt = jumpTests(s);
+  const jc = card('Vertical jump', []);
+  if (!jt.length) jc.append(h('p', { class: 'muted' }, 'Tested on Lower A in weeks 1, 4, 8 and 12: best touch minus standing reach.'));
+  else {
+    const first = jt[0], lastT = jt.at(-1);
+    jc.append(h('div', { class: 'metric' }, h('span', { class: 'display-xl' }, fmtNum(cmToU(lastT.jump), 1), h('small', null, ` ${lU()}`)), jt.length > 1 ? h('span', { class: `delta ${lastT.jump >= first.jump ? 'good' : ''}` }, `${lastT.jump >= first.jump ? '+' : '−'}${fmtLen(Math.abs(lastT.jump - first.jump))} since your first test`) : h('span', { class: 'muted' }, 'Baseline set')));
+    jc.append(h('ul', { class: 'jump-list' }, jt.map((t) => h('li', null, h('span', null, `Week ${t.week}`), h('span', { class: 'muted' }, `reach ${fmtLen(t.reach)} · touch ${fmtLen(Math.max(...t.touches))}`), h('b', null, fmtLen(t.jump))))));
+  }
+  wrap.append(jc);
 
-  // ── numbers ──
-  wrap.append(h('section', { class: 'stat-grid' },
-    statTile(String(coreSessionsDone(state)), 'core sessions'),
-    statTile(String(allSessionsDone(state)), 'total sessions'),
-    statTile(String(state.prLog.length), 'personal bests'),
-    statTile(String(sessionStreak(state)), 'sessions in a row'),
-    statTile(String(Object.keys(state.food || {}).length), 'days of food logged'),
-    statTile(String(Object.keys(state.weights).length), 'weigh-ins')));
+  // conditioning
+  const cw = cardioWeekly(s, 8);
+  const checks = [];
+  for (let w = 1; w <= 12; w++) { const c = getSess(s, w, 'upperB')?.slots?.cardio?.cardio; if (c?.distance) checks.push({ w, ...c }); }
+  wrap.append(card('Conditioning', [
+    h('div', { class: 'metric' }, h('span', { class: 'display-xl' }, String(cw.at(-1).min), h('small', null, ' min')), h('span', { class: 'muted' }, 'easy cardio this week')),
+    barChart({ values: cw.map((x) => x.min), max: Math.max(60, ...cw.map((x) => x.min)), labels: cw.map((x, i) => (i % 2 === 1 || i === cw.length - 1 ? fmtShort(x.start) : '')) }),
+    checks.length ? h('ul', { class: 'jump-list' }, checks.map((c) => h('li', null, h('span', null, `Bike check · week ${c.w}`), h('span', { class: 'muted' }, `level ${c.level || '?'}`), h('b', null, `${c.distance} in 10 min`)))) : h('p', { class: 'muted small' }, 'Bike checks happen on Upper B in weeks 1, 4, 8 and 12: the same level, 10 minutes, further each time.'),
+  ]));
 
-  // ── badges ──
-  const grid = h('div', { class: 'badge-grid' });
-  badges.forEach((b) => {
-    const got = !!state.badges[b.id];
-    const tile = h('button', { class: `badge${got ? ' got' : ''}`, 'aria-label': `${b.name}${got ? '' : ' (locked)'}`, onclick: () => openBadge(b, got) }, h('span', { class: 'bg-glyph' }, got ? b.glyph : icon('lock', 20)), h('b', null, b.name), h('small', null, got ? 'Unlocked' : b.desc));
-    if (got) tilt(tile, 9);
-    grid.append(tile);
-  });
-  if (feature('badges')) wrap.append(h('section', null, h('div', { class: 'sec-head pad' }, h('h2', null, 'Badges'), h('span', { class: 'muted' }, `${Object.keys(state.badges).length}/${badges.length}`)), grid));
+  // mobility
+  const mobW = Array.from({ length: 8 }, (_, i) => { const st = cw[i].start; return Array.from({ length: 7 }, (_, k) => addDays(st, k)).filter((d) => s.mobility?.[d]).length; });
+  const mt = (s.mobilityTests || []).slice().sort((a, b) => (a.date < b.date ? -1 : 1));
+  const ktwL = h('input', { class: 'num-in', type: 'text', inputmode: 'decimal', placeholder: lU(), 'aria-label': 'Knee to wall left' });
+  const ktwR = h('input', { class: 'num-in', type: 'text', inputmode: 'decimal', placeholder: lU(), 'aria-label': 'Knee to wall right' });
+  const reach = h('input', { class: 'num-in', type: 'text', inputmode: 'decimal', placeholder: '±', 'aria-label': 'Toe touch reach' });
+  let shoulder = null;
+  const shSeg = h('div', { class: 'seg two' }, ['pass', 'not yet'].map((v) => h('button', { class: 'seg-btn', onclick: (e) => { shoulder = v; shSeg.querySelectorAll('.seg-btn').forEach((b) => b.classList.remove('on')); e.currentTarget.classList.add('on'); } }, v === 'pass' ? 'Arms flat on wall' : 'Not yet')));
+  wrap.append(card('Mobility', [
+    h('div', { class: 'metric' }, h('span', { class: 'display-xl' }, String(mobW.at(-1)), h('small', null, ' / 7')), h('span', { class: 'muted' }, 'days this week')),
+    barChart({ values: mobW, max: 7, labels: cw.map((x, i) => (i % 2 === 1 || i === cw.length - 1 ? fmtShort(x.start) : '')) }),
+    h('details', { class: 'mob-tests' }, h('summary', null, 'Monthly self-tests'),
+      h('p', { class: 'muted small' }, `Knee-to-wall: furthest your toes can be from a wall with the knee still touching it, heel down (${lU()}). Toe touch: fingertips past your toes (+) or short (−). Shoulder: back to a wall, can your straight arms reach the wall overhead?`),
+      h('div', { class: 'three' }, h('label', { class: 'field' }, h('span', { class: 'eyebrow' }, 'Ankle L'), ktwL), h('label', { class: 'field' }, h('span', { class: 'eyebrow' }, 'Ankle R'), ktwR), h('label', { class: 'field' }, h('span', { class: 'eyebrow' }, 'Toe touch'), reach)),
+      shSeg,
+      h('button', { class: 'btn', onclick: () => {
+        const n = (i) => { const v = parseFloat(i.value.replace(',', '.')); return Number.isNaN(v) ? null : uToCm(v); };
+        const rec = { date: today(), ktwL: n(ktwL), ktwR: n(ktwR), reach: n(reach), shoulder };
+        if (rec.ktwL == null && rec.ktwR == null && rec.reach == null && !shoulder) { toast('Fill in at least one test.'); return; }
+        store.update((x) => { x.mobilityTests = [...(x.mobilityTests || []), rec]; }); sfx.set(2); toast('Saved'); rerender();
+      } }, 'Save tests'),
+      mt.length ? h('ul', { class: 'jump-list' }, mt.map((t) => h('li', null, h('span', null, fmtShort(t.date)), h('span', { class: 'muted' }, `ankle ${t.ktwL != null ? fmtLen(t.ktwL) : '–'} / ${t.ktwR != null ? fmtLen(t.ktwR) : '–'} · toes ${t.reach != null ? `${t.reach >= 0 ? '+' : '−'}${fmtLen(Math.abs(t.reach))}` : '–'}`), h('b', null, t.shoulder || '')))) : null),
+  ]));
 
-  function rerender() { const p = wrap.parentElement; wrap.remove(); renderProgress(p); window.scrollTo(0, 0); }
+  // recovery
+  const days14 = Array.from({ length: 14 }, (_, i) => addDays(today(), i - 13));
+  const sl = days14.map((d) => s.checkins?.[d]?.sleep || 0);
+  const logged = sl.filter(Boolean);
+  wrap.append(card('Recovery', [
+    h('div', { class: 'metric' }, h('span', { class: 'display-xl' }, logged.length ? fmtNum(logged.slice(-7).reduce((a, b) => a + b, 0) / Math.min(7, logged.slice(-7).length), 1) : '–', h('small', null, ' h')), h('span', { class: 'muted' }, 'average sleep (last 7 check-ins)')),
+    barChart({ values: sl, max: 10, labels: days14.map((d, i) => (i % 7 === 0 || i === 13 ? fmtShort(d) : '')) }),
+    h('p', { class: 'muted small' }, 'Teens recover and grow best on 8–10 hours. Log it in the Today check-in.'),
+  ]));
+
+  // body (optional)
+  if (feature('body')) {
+    const ws = weightSummary(s);
+    const win = h('input', { class: 'num-in', type: 'text', inputmode: 'decimal', placeholder: wU(), 'aria-label': `Weight in ${wU()}` });
+    wrap.append(card('Body (optional)', [
+      h('p', { class: 'muted small' }, 'A long-term trend only. Strength and fitness are the main measures; weight changes as you grow and build muscle.'),
+      ws.enough ? lineChart({ points: ws.trend.map((t) => ({ x: xDay(t.date), y: kgToU(t.trend) })), xTicks: ticks(Math.max(14, xDay(ws.trend.at(-1).date))), yFmt: (v) => fmtNum(v, 0), dots: false, height: 130 }) : h('p', { class: 'muted small' }, 'A few weigh-ins (once a week is plenty) and a smooth trend appears.'),
+      h('div', { class: 'ci-row' }, h('div', { class: 'ci-label' }, h('b', null, 'Weigh-in')), win, h('button', { class: 'btn small', onclick: () => { const v = parseFloat(win.value.replace(',', '.')); if (!v) return; store.update((x) => { x.weights[today()] = uToKg(v); }); sfx.tick(); rerender(); } }, 'Save')),
+    ]));
+  }
+
+  // milestones
+  if (feature('badges')) {
+    const grid = h('div', { class: 'badge-grid' });
+    badges.forEach((b) => { const got = !!s.badges[b.id]; const t = h('button', { class: `badge${got ? ' got' : ''}`, onclick: () => openBadge(b, got) }, h('span', { class: 'bg-glyph' }, got ? b.glyph : icon('lock', 20)), h('b', null, b.name), h('small', null, got ? 'Unlocked' : b.desc)); if (got) tilt(t, 9); grid.append(t); });
+    wrap.append(h('section', null, h('div', { class: 'sec-head pad' }, h('h2', null, 'Milestones'), h('span', { class: 'muted' }, `${badges.filter((b) => s.badges[b.id]).length}/${badges.length}`)), grid));
+  }
+
+  wrap.append(archiveCard(s));
 }
 
-const statTile = (n, label) => h('div', { class: 'tile' }, h('span', { class: 'display-l' }, n), h('span', { class: 'muted small' }, label));
+const card = (title, kids) => h('section', { class: 'card' }, h('div', { class: 'sec-head' }, h('h2', null, title)), ...kids);
+
+function archiveCard(s) {
+  const a = s.archive?.block1;
+  const old = Object.entries(s.sessions).filter(([k, v]) => !k.startsWith('a:') && v.completedAt).sort((x, y) => (x[1].date < y[1].date ? -1 : 1));
+  if (!a && !old.length) return h('span');
+  const oldBadges = Object.keys(s.badges).filter((k) => !k.startsWith('a-')).length;
+  const list = h('ul', { class: 'jump-list', hidden: true }, old.map(([k, v]) => {
+    const [w, key] = k.split('-');
+    const title = getWeek(Number(w))?.days?.[key]?.title || key;
+    return h('li', null, h('span', null, fmtDay(v.date || '2026-01-01', { day: 'numeric', month: 'short' })), h('span', { class: 'muted' }, `Week ${w} · ${title}`), h('b', null, `${Object.values(v.slots || {}).reduce((n, sl) => n + (sl.sets || []).filter((x) => x.done).length, 0)} sets`));
+  }));
+  return h('section', { class: 'card flat archive' },
+    h('div', { class: 'eyebrow' }, 'Archive'),
+    h('b', null, a?.label || 'Block 1 · Original plan'),
+    h('p', { class: 'muted small' }, `${old.length} sessions${oldBadges ? `, ${oldBadges} badges` : ''}${Object.keys(s.food || {}).length ? `, ${Object.keys(s.food).length} days of food notes` : ''} kept safely. Lifts from it still count in your strength trends. Nothing was deleted.`),
+    old.length ? h('button', { class: 'link-btn', onclick: (e) => { list.hidden = !list.hidden; e.currentTarget.textContent = list.hidden ? 'Show old sessions' : 'Hide old sessions'; } }, 'Show old sessions') : null,
+    list);
+}
