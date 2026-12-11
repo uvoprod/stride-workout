@@ -220,3 +220,27 @@ export const lowerDemos = {
     ],
   },
 };
+
+// Approach jumps (rim drawn at 10 ft relative to standing reach)
+const RIM = [{ type: 'line', a: [171, -78], b: [171, -40], w: 4, c: '#7C7B74' }, { type: 'line', a: [148, -64], b: [168, -64], w: 3, c: '#FF5A1F' }];
+lowerDemos['approach-jump-2'] = {
+  muscles: ['glutes', 'quads', 'calves'], keys: [1, 2, 3], props: RIM,
+  frames: [
+    { p: { hip: [50, 84], torso: 172, legs: { n: { to: [68, A] }, f: { to: [30, 150], foot: 40, bend: 'down' } }, arms: { n: { a: [-35, -25] }, f: { a: [40, 60] } } }, hold: 0.05, move: 0.35 },
+    { p: { hip: [84, 100], torso: 166, legs: { n: { to: [60, 160], foot: 50 }, f: { to: [108, A] } }, arms: { n: { a: [-60, -50] }, f: { a: [-55, -45] } } }, hold: 0.0, move: 0.25 },
+    { p: { hip: [112, 110], torso: 150, legs: { n: { to: [128, A] }, f: { to: [131, A] } }, arms: { n: { a: [-75, -65] }, f: { a: [-72, -62] } } }, hold: 0.05, move: 0.3 },
+    { p: { hip: [134, 46], torso: 182, legs: { n: { to: [136, 127], foot: 25 }, f: { to: [139, 127], foot: 25 } }, arms: { n: { a: [178, 178] }, f: { a: [170, 172] } } }, hold: 0.1, move: 0.4 },
+    { p: { hip: [150, 108], torso: 155, legs: { n: { to: [168, A] }, f: { to: [171, A] } }, arms: { n: { a: [60, 70] }, f: { a: [58, 68] } } }, hold: 0.9, move: 0.01 },
+  ],
+};
+lowerDemos['approach-jump-1'] = {
+  muscles: ['glutes', 'quads', 'calves', 'hipflexors'], keys: [1, 2, 3], props: RIM,
+  frames: [
+    { p: { hip: [50, 84], torso: 172, legs: { n: { to: [30, 150], foot: 40, bend: 'down' }, f: { to: [68, A] } }, arms: { n: { a: [40, 60] }, f: { a: [-35, -25] } } }, hold: 0.05, move: 0.35 },
+    { p: { hip: [86, 98], torso: 168, legs: { n: { to: [104, A] }, f: { to: [64, 158], foot: 50 } }, arms: { n: { a: [-40, -30] }, f: { a: [30, 50] } } }, hold: 0.0, move: 0.25 },
+    { p: { hip: [114, 104], torso: 160, legs: { n: { to: [130, A] }, f: { to: [118, 150], bend: 'fwd' } }, arms: { n: { a: [-70, -60] }, f: { a: [-60, -50] } } }, hold: 0.05, move: 0.3 },
+    { p: { hip: [136, 46], torso: 182, legs: { n: { to: [138, 127], foot: 25 }, f: { to: [160, 88], bend: 'fwd' } }, arms: { n: { a: [120, 140] }, f: { a: [178, 178] } } }, hold: 0.1, move: 0.4 },
+    { p: { hip: [152, 108], torso: 155, legs: { n: { to: [170, A] }, f: { to: [173, A] } }, arms: { n: { a: [60, 70] }, f: { a: [58, 68] } } }, hold: 0.9, move: 0.01 },
+  ],
+};
+lowerDemos['approach-test'] = { ...lowerDemos['approach-jump-2'], caption: 'Approach vertical = best touch − standing reach' };

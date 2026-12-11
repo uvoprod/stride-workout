@@ -50,22 +50,28 @@ export const CARDIO_PLAN = { lowerA: [10, 10], upperA: [15, 20], lowerB: [10, 10
 
 const lift = (slot, options, sets, reps, rest, w, extra = {}) => ({ kind: 'lift', slot, options, sets, reps, rest, rir: rirFor(w), ...extra });
 
-/** Jump/landing prescription by level (1–3). Level only rises when landings were clean. */
+/**
+ * Jump development (dunk goal). Level 1–3 follows the block, but only rises when landings were clean.
+ * High-intensity jumps per week: ~12 (L1) → ~17 (L2) → ~25 (L3). Pogos, snap-downs and stick landings are low-intensity.
+ * Max-effort testing only in weeks 1, 4, 8, 12: standing on Lower A, approach on Lower B.
+ */
 export function jumpBlock(day, level, w) {
   const L = Math.max(1, Math.min(3, level));
+  const light = isLight(w);
+  const j = (slot, ex, sets, reps, rest, extra = {}) => ({ kind: 'jump', slot, options: [ex], sets, reps: [reps, reps], rest, ...extra });
   if (day === 'lowerA') {
-    if (JUMP_TEST_WEEKS.includes(w)) return [{ kind: 'jump', slot: 'landing', options: ['snap-down'], sets: 1, reps: [3, 3], rest: 60, note: 'Landing practice before the test.' }, { kind: 'jumptest', slot: 'test', options: ['jump-test'], attempts: 3 }];
-    const light = isLight(w);
-    const lv = {
-      1: [{ kind: 'jump', slot: 'landing', options: ['snap-down'], sets: 2, reps: [3, 3], rest: 60 }, { kind: 'jump', slot: 'jump', options: ['vertical-jump'], sets: light ? 1 : 2, reps: [3, 3], rest: 75, max: true }],
-      2: [{ kind: 'jump', slot: 'landing', options: ['snap-down'], sets: 1, reps: [3, 3], rest: 60 }, { kind: 'jump', slot: 'jump', options: ['vertical-jump'], sets: light ? 2 : 3, reps: [3, 3], rest: 90, max: true }],
-      3: [{ kind: 'jump', slot: 'jump', options: ['vertical-jump'], sets: light ? 2 : 3, reps: [3, 3], rest: 90, max: true }, { kind: 'jump', slot: 'jump2', options: ['broad-jump'], sets: 2, reps: [2, 2], rest: 90, max: true }],
-    };
-    return lv[L];
+    const pogo = j('pogo', 'pogo-hops', light ? 1 : 2, L === 1 ? 10 : L === 2 ? 12 : 15, 45, { note: 'Ankle stiffness: small, quick hops. Low effort.' });
+    if (JUMP_TEST_WEEKS.includes(w)) return [j('pogo', 'pogo-hops', 1, 10, 45, { note: 'Ankle warm-up before the test.' }), j('landing', 'snap-down', 1, 3, 60, { note: 'Landing practice before the test.' }), { kind: 'jumptest', slot: 'test', test: 'standing', options: ['jump-test'], attempts: 3 }];
+    if (L === 1) return [pogo, j('landing', 'snap-down', 2, 3, 60), j('jump', 'vertical-jump', light ? 1 : 2, 3, 75, { max: true, note: 'Full effort, full rest. Stick every landing.' })];
+    if (L === 2) return [pogo, j('landing', 'snap-down', 1, 3, 60), j('jump', 'vertical-jump', light ? 2 : 3, 3, 90, { max: true, note: 'Full effort, full rest. Stop if height drops.' })];
+    return [pogo, j('jump', 'vertical-jump', light ? 2 : 3, 3, 90, { max: true }), j('jump2', 'broad-jump', light ? 1 : 2, 2, 90, { max: true, note: 'Stick the landing.' })];
   }
-  // lowerB
-  const sets = L === 1 ? 1 : 2;
-  return [{ kind: 'jump', slot: 'landing', options: ['lateral-hop-stick'], sets: isLight(w) ? 1 : sets, reps: [2, 2], rest: 60, perSide: true, note: 'Stick each landing for 2 seconds.' }];
+  // lowerB: single-leg landing control + approach jumps (one-foot and two-foot)
+  const stick = j('landing', 'lateral-hop-stick', 1, 2, 60, { perSide: true, note: 'Stick each landing for 2 seconds.' });
+  if (JUMP_TEST_WEEKS.includes(w)) return [stick, { kind: 'jumptest', slot: 'test', test: 'approach', options: ['approach-test'], attempts: 3 }];
+  const pct = L === 1 ? 'About 80% effort: smooth run-up, clean plant.' : L === 2 ? 'About 90% effort.' : 'Full effort, full rest.';
+  const sets = light ? 1 : L === 1 ? 1 : 2, reps = L === 3 && !light ? 3 : L === 1 ? 3 : 2;
+  return [stick, j('approach2', 'approach-jump-2', sets, reps, 90, { max: L === 3, note: pct }), j('approach1', 'approach-jump-1', sets, reps, 90, { max: L === 3, note: pct })];
 }
 
 export function buildSession(w, day, { jumpLevel = 1 } = {}) {
@@ -75,7 +81,7 @@ export function buildSession(w, day, { jumpLevel = 1 } = {}) {
   if (day === 'lowerA') {
     slots = [
       ...jumpBlock('lowerA', jumpLevel, w),
-      lift('squat', ['goblet-squat', 'kb-goblet-squat', 'bw-squat'], ms, b === 1 ? [8, 10] : [6, 10], 120, w),
+      lift('squat', ['goblet-squat', 'kb-goblet-squat', 'bw-squat'], ms, b === 1 ? [8, 10] : [6, 10], 120, w, { note: 'Control down, drive up fast. Speed on the way up builds jump power.' }),
       lift('hinge', ['db-rdl', 'bb-rdl', 'kb-deadlift'], ms, [8, 10], 120, w),
       lift('single-leg', b === 1 ? ['reverse-lunge', 'split-squat'] : ['split-squat', 'reverse-lunge'], Math.max(2, as), b === 1 ? [6, 8] : [8, 10], 75, w, { perSide: true }),
       lift('calves', ['single-leg-calf-raise'], 2, [10, 12], 30, w, { perSide: true, pair: 'A1' }),
@@ -93,7 +99,7 @@ export function buildSession(w, day, { jumpLevel = 1 } = {}) {
   } else if (day === 'lowerB') {
     slots = [
       ...jumpBlock('lowerB', jumpLevel, w),
-      lift('step', ['step-up', 'reverse-lunge'], light ? 2 : b === 1 ? 2 : 3, [8, 8], 75, w, { perSide: true }),
+      lift('step', ['step-up', 'reverse-lunge'], light ? 2 : b === 1 ? 2 : 3, [8, 8], 75, w, { perSide: true, note: 'Drive up through the top foot quickly; single-leg strength carries straight into one-foot jumps.' }),
       lift('hips', ['back-extension', 'glute-bridge'], light ? 2 : b === 1 ? 2 : 3, [10, 12], 75, w),
       b === 1 ? lift('hinge-b', ['cable-pull-through', 'kb-deadlift', 'glute-bridge'], 2, [10, 12], 60, w)
         : lift('hinge-b', ['kb-swing', 'cable-pull-through', 'kb-deadlift'], light ? 2 : 3, [6, 8], 75, w, { note: 'Swings only once the hinge is solid; otherwise use the pull-through.' }),

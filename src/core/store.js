@@ -5,7 +5,7 @@ const KEY = 'stride.v1';
 // Record collections keyed by date or id. Merged key by key.
 export const COLLECTIONS = ['weights', 'waist', 'sessions', 'journal', 'habits', 'steps', 'food', 'ate', 'badges', 'swaps', 'reschedule', 'skips', 'checkins', 'mobility', 'fuel', 'extraCardio'];
 // Whole values merged as one unit (newest wins).
-export const UNITS = ['profile', 'jumps', 'prLog', 'myMeals', 'program', 'equip', 'jumpTests', 'mobilityTests', 'archive'];
+export const UNITS = ['profile', 'jumps', 'prLog', 'myMeals', 'program', 'equip', 'jumpTests', 'mobilityTests', 'archive', 'jumpProfile'];
 // Settings that follow you between devices. Sound/vibration stay per device.
 export const SHARED_SETTINGS = ['deficit', 'foodModel', 'features', 'reviewFood', 'units'];
 
@@ -31,7 +31,8 @@ const defaults = () => ({
   skips: {},     // date -> true: plan pushed back one day from here
   program: null,  // { id, start, days:[weekdays], locs:{weekday: location} } — Athletic Base
   equip: {},      // { location: { equipmentKey: 'yes'|'no'|'unknown' } }
-  jumpTests: [],  // { date, week, reach (cm), touches:[cm], jump (cm) }
+  jumpTests: [],  // { date, week, type: standing|approach2|approach1, reach (cm), touches:[cm], jump (cm) }
+  jumpProfile: null, // { reach (cm), height (cm), date }
   mobilityTests: [], // { date, ktwL, ktwR (cm), reach (cm, + past toes), shoulder: 'pass'|'not yet' }
   checkins: {},   // date -> { sleep (h), energy 1-5, soreness 1-5 }
   mobility: {},   // date -> true (daily routine done)

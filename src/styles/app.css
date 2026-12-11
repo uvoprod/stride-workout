@@ -485,3 +485,22 @@ select.txt-in{appearance:auto}
 .lib-item .ex-thumb{width:100%;height:auto;aspect-ratio:4/3}
 .lib-item b{font-size:14px;line-height:1.2}
 @media (min-width:640px){.lib-grid{grid-template-columns:repeat(3,1fr)}}
+
+/* jump dashboard */
+.jd-tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.jd-tiles .tile{gap:2px}.jd-tiles .display-l{font-size:28px}
+.rim-gauge{width:100%;height:auto;display:block}
+.rim-gauge .gz{fill:var(--accent-soft)}
+.rim-gauge .gbar{stroke:var(--accent);stroke-width:10;stroke-linecap:round;opacity:.35}
+.rim-gauge line{stroke-width:2}
+.rim-gauge .g1{stroke:var(--muted);stroke-dasharray:4 3}.rim-gauge .g2{stroke:var(--ink)}.rim-gauge .g3{stroke:var(--accent)}
+.rim-gauge .grim{stroke:var(--accent-deep);stroke-width:4}.rim-gauge .gd{stroke:var(--accent);stroke-dasharray:2 3}
+.rim-gauge .gl{font:600 10px var(--font-ui);fill:var(--ink)}.rim-gauge .gv{font:700 10px var(--font-ui);fill:var(--muted)}
+.jt-form{display:flex;flex-direction:column;gap:10px}
+.jt-results{display:flex;flex-direction:column;gap:4px}
+.jt-in{font-size:16px}
+.jd-gap{margin-top:12px}
+.jd-link{display:flex;flex-direction:column;gap:8px}
+.jd-link .sec-head svg{color:var(--muted)}
+.jd-mini{display:grid;grid-template-columns:1fr 1fr;gap:8px}.jd-mini>div{display:flex;flex-direction:column}
+.note-card.small{font-size:13px}

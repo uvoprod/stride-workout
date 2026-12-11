@@ -243,7 +243,7 @@ export function badgeEarned(state, rule) {
     case 'aFullWeek': for (let w = 1; w <= 12; w++) if (ORDER.every((d) => isDoneA(state, w, d))) return true; return false;
     case 'blockDone': { const a = (rule.b - 1) * 4 + 1; for (let w = a; w < a + 4; w++) if (!ORDER.every((d) => isDoneA(state, w, d))) return false; return true; }
     case 'mobilityDays': return Object.keys(state.mobility || {}).length >= rule.n;
-    case 'jumpUp': { const t = jumpTests(state); return t.length > 1 && Math.max(...t.slice(1).map((x) => x.jump)) > t[0].jump; }
+    case 'jumpUp': { const t = jumpTests(state, 'standing'); return t.length > 1 && Math.max(...t.slice(1).map((x) => x.jump)) > t[0].jump; }
     default: return false;
   }
 }

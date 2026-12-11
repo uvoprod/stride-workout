@@ -114,10 +114,13 @@ export function jumpLevel(s, w) {
   return last2.length === 2 && last2.every(Boolean) ? want : want - 1;
 }
 
-export function jumpTests(s) {
-  return (s.jumpTests || []).slice().sort((a, b) => (a.date < b.date ? -1 : 1));
+/** Jump tests. type: 'standing' | 'approach2' (two-foot) | 'approach1' (one-foot). Old entries without a type are standing tests. */
+export function jumpTests(s, type = 'standing') {
+  return (s.jumpTests || []).filter((t) => (t.type || 'standing') === type).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : (a.week || 0) - (b.week || 0)));
 }
-export const lastReach = (s) => jumpTests(s).at(-1)?.reach || null;
+export const lastReach = (s) => s.jumpProfile?.reach || (s.jumpTests || []).slice().sort((a, b) => (a.date < b.date ? -1 : 1)).at(-1)?.reach || null;
+export const RIM_CM = 304.8; // 10 ft
+export const DUNK_MARGIN_CM = 15.24; // about 6 in above the rim for a one-hand dunk (estimate; depends on hands and ball control)
 
 // ── cardio ──────────────────────────────────────────────────────────────────
 /** Easy-cardio minutes. Grows only after Sundays where the talk test felt easy. */

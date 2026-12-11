@@ -13,6 +13,7 @@ import { renderOnboarding } from './screens/onboarding.js';
 import { renderDemos } from './screens/demos.js';
 import { renderWorkout } from './screens/workout.js';
 import { renderSession } from './screens/session.js';
+import { renderJump } from './screens/jump.js';
 import { migrate } from './core/athletic.js';
 import { ORDER } from './config/program.js';
 import { getWeek } from './config/weeks/index.js';
@@ -111,6 +112,7 @@ function route() {
     renderWorkout(holder, Number(a), b);
   } else if (page === 'week') renderWeek(main);
   else if (page === 'progress') renderProgress(main);
+  else if (page === 'jump') { active = 'progress'; main.append(h('a', { class: 'back-link', href: '#/progress' }, icon('back', 18), ' Progress')); renderJump(main); }
   else if (page === 'journal' && feature('journal')) renderJournal(main);
   else if (page === 'me') renderMe(main);
   else if (page === 'demos') { active = 'demos'; renderDemos(main, a, b); }

@@ -90,10 +90,29 @@ export const extraDetails = {
   plank: { needs: [], mistakes: ['Hips sagging.', 'Holding your breath.'] },
   'vertical-jump': { name: 'Countermovement jump', needs: [], mistakes: ['Landing stiff and loud.', 'Knees caving on the landing.', 'Doing more reps when height is dropping.'] },
   'broad-jump': { needs: [], mistakes: ['Landing with straight legs.', 'Jumping further than you can stick.'] },
-  'pogo-hops': { needs: [], mistakes: ['Bending the knees a lot.', 'Going high instead of quick.'] },
+  'pogo-hops': { needs: [], cues: ['Small, quick hops on the balls of your feet.', 'Stiff ankles, knees nearly straight, stay tall.', 'Spend as little time on the ground as possible. Stop if shins complain.'], mistakes: ['Bending the knees a lot.', 'Going high instead of quick.', 'Landing on the heels.'] },
   'jump-test': {
     name: 'Vertical jump test', needs: [],
     cues: ['Warm up fully. Test before any heavy leg work.', 'Stand side-on to a wall, reach as high as you can flat-footed: that is your standing reach.', 'Jump and touch as high as you can. Best of 3, 45 s rest. Jump = touch − reach.'],
     mistakes: ['Taking a run-up or step (keep it standing).', 'Measuring reach on tiptoes.', 'Testing when tired.'],
   },
+};
+
+// Vertical-jump / dunk development
+export const jumpExercises = {
+  'approach-jump-2': E('Two-foot approach jump', 'Power', 'jump', [], [
+    'Short run-up: 3 easy steps, the last one long and low (the "penultimate").',
+    'Plant both feet just ahead of your hips, arms swung back.',
+    'Swing the arms up hard and jump tall, reaching high. Land on two feet, soft.',
+  ], ['Running in too fast to control the plant.', 'Feet landing too far apart or knees caving.', 'Doing extra reps after your height starts dropping.'], { note: 'Quality over quantity.' }),
+  'approach-jump-1': E('One-foot approach jump', 'Power', 'jump', [], [
+    'Short run-up: 3 steps, a quick last step onto your jumping foot.',
+    'Plant the jumping foot flat, then drive the other knee up hard.',
+    'Reach up with the hand on the knee-drive side. Land on two feet when you can.',
+  ], ['Leaning back away from the plant foot.', 'Landing on one stiff leg.', 'Running in at full sprint before the takeoff is consistent.'], { note: 'Do the same number on each takeoff foot only if both feel solid; otherwise use your stronger foot.' }),
+  'approach-test': E('Approach jump test', 'Power', 'jumptest', [], [
+    'Same spot, same run-up length (3–5 steps) every test.',
+    'Best of 3 for two-foot and best of 3 for one-foot, 60 s rest between tries.',
+    'Approach vertical = best touch − standing reach.',
+  ], ['Changing the run-up length between tests.', 'Testing tired or at the end of a session.', 'Using a different hand or wall each time.']),
 };

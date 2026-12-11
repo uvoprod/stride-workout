@@ -45,3 +45,22 @@ export const showHeight = (cm) => {
   const inches = Math.round(cm / 2.54);
   return `${Math.floor(inches / 12)}'${inches % 12}`;
 };
+
+/** Heights like reach and touch: 8'3.5", 8' 3.5, 99.5 (inches) in lb/in mode; cm in metric. Returns cm or null. */
+export function parseLen(str) {
+  const s = String(str ?? '').trim().toLowerCase().replace(/[’′]/g, "'").replace(/[”″]/g, '"');
+  if (!s) return null;
+  if (!imperial()) { const n = parseFloat(s.replace(',', '.')); return Number.isFinite(n) && n > 0 ? n : null; }
+  const m = s.match(/^(\d{1,2})\s*(?:'|ft|feet)\s*(\d{1,2}(?:\.\d+)?)?\s*(?:"|in)?$/);
+  if (m) return (Number(m[1]) * 12 + Number(m[2] || 0)) * 2.54;
+  const n = parseFloat(s.replace(/["in]/g, ''));
+  return Number.isFinite(n) && n > 0 ? n * 2.54 : null;
+}
+/** 252.7 cm -> 8'3.5" (lb/in mode) or "253 cm" */
+export function fmtFtIn(cm) {
+  if (cm == null) return '–';
+  if (!imperial()) return `${Math.round(cm)} cm`;
+  const tot = Math.round((cm / 2.54) * 2) / 2;
+  const ft = Math.floor(tot / 12), inch = tot - ft * 12;
+  return `${ft}'${Number.isInteger(inch) ? inch : inch.toFixed(1)}"`;
+}

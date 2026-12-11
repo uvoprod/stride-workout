@@ -146,7 +146,7 @@ function callout(s) {
     const ser = liftSeries(s, id).filter((x) => !s.program?.start || x.date >= s.program.start);
     if (ser.length > 1) { const g = (ser.at(-1).e1rm - ser[0].e1rm) / ser[0].e1rm; if (g > 0 && (!best || g > best.g)) best = { id, g }; }
   }
-  const tests = (s.jumpTests || []).slice().sort((a, b) => (a.date < b.date ? -1 : 1));
+  const tests = (s.jumpTests || []).filter((t) => (t.type || 'standing') === 'standing').sort((a, b) => (a.date < b.date ? -1 : 1));
   if (tests.length > 1 && tests.at(-1).jump > tests[0].jump) { big = `+${fmtLen(tests.at(-1).jump - tests[0].jump)}`; text = 'on your vertical jump since your first test'; }
   else if (best) { big = `+${Math.round(best.g * 100)}%`; text = `estimated strength on ${exercises[best.id].name.toLowerCase()}`; }
   else { const n = timelineA(s).filter((e) => e.done).length; big = String(n); text = n === 1 ? 'session done in this plan. The habit has started.' : 'sessions done in this plan. Keep showing up.'; }

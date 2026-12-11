@@ -7,6 +7,9 @@ import { BLOCKS } from '../config/program.js';
 import { today, fmtDay } from '../core/dates.js';
 import { clamp, fmtNum } from '../core/util.js';
 import { suggest, detectPRs, checkBadges } from '../core/logic.js';
+import { jumpTests } from '../core/athletic.js';
+import { jumpTestForm } from '../ui/jumptest.js';
+import { diffDays } from '../core/dates.js';
 import { sid, getSess, planFor, chooseOption, availability, locationFor, locLabel, cardioMinutes, estimateA, lastReach, tempoUnlocked, programPctA, timelineA } from '../core/athletic.js';
 import { kgToU, uToKg, wU, lU, cmToU, uToCm, fmtLen, loadStep } from '../core/units.js';
 import { sfx } from '../audio/sfx.js';
@@ -195,34 +198,19 @@ export function renderSession(root, w, day, opts = {}) {
   }
 
   function jumpTestCard(sl, refresh) {
+    const kind = sl.test || 'standing';
+    const exId = kind === 'approach' ? 'approach-test' : 'jump-test';
     const saved = rec()?.slots?.[sl.slot]?.test;
-    let reach = saved?.reach ?? lastReach(store.get());
-    const touches = saved?.touches?.slice() || Array(sl.attempts).fill(0);
-    const out = h('div', { class: 'jt-best' });
-    const calc = () => { const best = Math.max(0, ...touches); const j = reach && best ? best - reach : 0; out.replaceChildren(h('span', { class: 'big-num' }, j > 0 ? fmtNum(cmToU(j), 1) : '–'), h('span', { class: 'muted' }, `${lU()} jump (best touch − reach)`)); return j; };
-    const inp = (v, label, on) => { const i = h('input', { class: 'jt-in', type: 'text', inputmode: 'decimal', placeholder: lU(), 'aria-label': label, value: v ? String(Number(cmToU(v).toFixed(1))) : '' }); i.addEventListener('input', () => { on(uToCm(parseFloat(i.value.replace(',', '.')) || 0)); calc(); }); return i; };
+    const recent = jumpTests(store.get(), kind === 'approach' ? 'approach2' : 'standing').filter((t) => !t.week && diffDays(today(), t.date) <= 14).at(-1);
     const card = h('article', { class: 'card ex' },
-      h('div', { class: 'ex-title' }, h('span', { class: 'ss-tag' }, 'TEST'), h('button', { class: 'ex-name', onclick: () => openExercise('jump-test') }, exerciseThumb('jump-test'), h('h3', null, 'Vertical jump test')), h('button', { class: 'icon-btn', 'aria-label': 'How to test', onclick: () => openExercise('jump-test') }, icon('info', 20))),
-      h('p', { class: 'muted small' }, 'Measure from the floor. Reach: flat-footed, arm straight up. Then three jump touches with 45 s rest.'),
-      h('label', { class: 'field' }, h('span', { class: 'eyebrow' }, `Standing reach (${lU()})`), inp(reach, 'Standing reach', (v) => { reach = v; })),
-      h('div', { class: 'eyebrow' }, `Jump touch heights (${lU()})`),
-      h('div', { class: 'jt-grid' }, touches.map((t, k) => inp(t, `Touch ${k + 1}`, (v) => { touches[k] = v; }))),
-      out,
-      h('button', { class: 'btn primary', onclick: () => {
-        const j = calc();
-        if (!reach || j <= 0) { toast('Enter your reach and at least one touch higher than it.'); return; }
-        const best = Math.max(...touches);
-        store.update((s) => {
-          s.jumpTests = (s.jumpTests || []).filter((t) => t.week !== w);
-          s.jumpTests.push({ date: today(), week: w, reach, touches: touches.slice(), jump: j });
-          const se = (s.sessions[id] ||= { w, day, program: 'athletic-v1', date: today(), startedAt: Date.now(), slots: {} });
-          se.slots[sl.slot] = { ex: 'jump-test', test: { reach, touches: touches.slice(), best, jump: j }, done: true };
-        });
-        sfx.set(3); refresh();
-        const first = (store.get().jumpTests || []).filter((t) => t.week !== w).sort((a, b) => (a.date < b.date ? -1 : 1))[0];
-        toast(first ? `Saved: ${fmtLen(j)} (${j >= first.jump ? '+' : '−'}${fmtLen(Math.abs(j - first.jump))} vs your first test)` : `Saved: ${fmtLen(j)}. That's your baseline.`, 3500);
-      } }, 'Save test'));
-    calc();
+      h('div', { class: 'ex-title' }, h('span', { class: 'ss-tag' }, 'TEST'), h('button', { class: 'ex-name', onclick: () => openExercise(exId) }, exerciseThumb(exId), h('h3', null, kind === 'approach' ? 'Approach jump test' : 'Standing vertical test')), h('button', { class: 'icon-btn', 'aria-label': 'How to test', onclick: () => openExercise(exId) }, icon('info', 20))),
+      h('p', { class: 'muted small' }, kind === 'approach' ? 'Fresh, right after the warm-up. Same run-up (3–5 steps) every time. Best of 3 two-foot, then best of 3 one-foot, 60 s rest between tries.' : 'Fresh, right after the warm-up. No step. Best of 3, 60 s rest between tries.'),
+      recent ? h('p', { class: 'note-card small' }, `You logged a baseline on ${fmtDay(recent.date)}. Retest only if you feel fresh; otherwise skip this card.`) : null,
+      h('a', { class: 'link-btn', href: '#/jump' }, 'Testing rules and your jump dashboard'),
+      jumpTestForm({ kind, attempts: sl.attempts || 3, week: w, saved, onSaved: (entries) => {
+        mut((se) => { se.slots[sl.slot] = { ex: exId, test: Object.fromEntries(entries.map((e) => [e.type, e])), done: true }; });
+        refresh();
+      } }));
     return card;
   }
 

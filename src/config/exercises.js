@@ -271,6 +271,6 @@ export const exercises = {
 export const getExercise = (id) => exercises[id];
 
 // ── Athletic programme additions (see exercises-athletic.js) ────────────────
-import { newExercises, extraDetails } from './exercises-athletic.js';
-Object.assign(exercises, newExercises);
+import { newExercises, extraDetails, jumpExercises } from './exercises-athletic.js';
+Object.assign(exercises, newExercises, jumpExercises);
 for (const [id, extra] of Object.entries(extraDetails)) if (exercises[id]) Object.assign(exercises[id], extra);

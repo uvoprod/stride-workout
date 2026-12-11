@@ -52,16 +52,15 @@ export function renderProgress(root) {
   }
   wrap.append(sc);
 
-  // jump
-  const jt = jumpTests(s);
-  const jc = card('Vertical jump', []);
-  if (!jt.length) jc.append(h('p', { class: 'muted' }, 'Tested on Lower A in weeks 1, 4, 8 and 12: best touch minus standing reach.'));
-  else {
-    const first = jt[0], lastT = jt.at(-1);
-    jc.append(h('div', { class: 'metric' }, h('span', { class: 'display-xl' }, fmtNum(cmToU(lastT.jump), 1), h('small', null, ` ${lU()}`)), jt.length > 1 ? h('span', { class: `delta ${lastT.jump >= first.jump ? 'good' : ''}` }, `${lastT.jump >= first.jump ? '+' : '−'}${fmtLen(Math.abs(lastT.jump - first.jump))} since your first test`) : h('span', { class: 'muted' }, 'Baseline set')));
-    jc.append(h('ul', { class: 'jump-list' }, jt.map((t) => h('li', null, h('span', null, `Week ${t.week}`), h('span', { class: 'muted' }, `reach ${fmtLen(t.reach)} · touch ${fmtLen(Math.max(...t.touches))}`), h('b', null, fmtLen(t.jump))))));
-  }
-  wrap.append(jc);
+  // jump (details on the Jump dashboard)
+  const js = jumpTests(s, 'standing'), ja = [...jumpTests(s, 'approach2'), ...jumpTests(s, 'approach1')];
+  const bestA = ja.reduce((m, x) => Math.max(m, x.jump), 0);
+  wrap.append(h('a', { class: 'card jd-link', href: '#/jump' },
+    h('div', { class: 'sec-head' }, h('h2', null, 'Vertical jump'), icon('chev', 20)),
+    h('div', { class: 'jd-mini' },
+      h('div', null, h('span', { class: 'muted small' }, 'Standing'), h('span', { class: 'display-l' }, js.length ? fmtLen(js.at(-1).jump) : '–')),
+      h('div', null, h('span', { class: 'muted small' }, 'Best approach'), h('span', { class: 'display-l' }, bestA ? fmtLen(bestA) : '–'))),
+    h('span', { class: 'muted small' }, 'Baseline, distance to the rim, history and testing rules')));
 
   // conditioning
   const cw = cardioWeekly(s, 8);
