@@ -32,7 +32,7 @@ export function renderMe(root) {
   const days = trainDays(state);
   wrap.append(h('section', { class: 'card' }, h('div', { class: 'sec-head' }, h('h2', null, 'Training')),
     h('p', null, h('b', null, 'Athletic Base · 12 weeks'), h('span', { class: 'muted small' }, ` · started ${prog?.start || ''}`)),
-    h('p', { class: 'muted' }, ORDER_WD.filter((d) => days.includes(d)).map((d) => `${WEEKDAYS[d]} (${locLabel(prog?.locs?.[d] || 'goodlife')})`).join(' · ')),
+    h('p', { class: 'muted' }, ORDER_WD.filter((d) => days.includes(d)).map((d) => `${WEEKDAYS[d]} (${locLabel(prog?.locs?.[d])})`).join(' · ')),
     h('div', { class: 'row-actions' }, h('button', { class: 'btn', onclick: () => openUsualDays(rerender) }, icon('week', 18), ' Days and locations'), h('a', { class: 'btn', href: '#/demos' }, icon('dumbbell', 18), ' Exercise library'))));
   wrap.append(equipmentCard(state, rerender));
 
@@ -101,12 +101,12 @@ function toggleRow(title, sub, on, onChange) {
 }
 
 function equipmentCard(state, rerender) {
-  let loc = sessionStorage.getItem('stride.eqloc') || 'goodlife';
+  let loc = LOCATIONS.some((l) => l.id === sessionStorage.getItem('stride.eqloc')) ? sessionStorage.getItem('stride.eqloc') : 'school';
   const box = h('div');
   const draw = () => {
     const s = store.get();
     box.replaceChildren(
-      h('div', { class: 'seg three-loc' }, LOCATIONS.map((l) => h('button', { class: `seg-btn${l.id === loc ? ' on' : ''}`, onclick: () => { loc = l.id; sessionStorage.setItem('stride.eqloc', loc); draw(); } }, l.label.replace(' gym', '')))),
+      h('div', { class: 'seg two' }, LOCATIONS.map((l) => h('button', { class: `seg-btn${l.id === loc ? ' on' : ''}`, onclick: () => { loc = l.id; sessionStorage.setItem('stride.eqloc', loc); draw(); } }, l.label.replace(' gym', '')))),
       h('p', { class: 'muted small' }, LOCATIONS.find((l) => l.id === loc).note),
       h('div', { class: 'eq-list' }, EQUIPMENT.map((e) => {
         const st = equipStatus(s, loc, e.id);

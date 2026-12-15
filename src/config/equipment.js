@@ -20,14 +20,13 @@ export const EQUIPMENT = [
 ];
 
 export const LOCATIONS = [
-  { id: 'goodlife', label: 'GoodLife', note: 'Teen membership: no barbells, plate-loaded machines, racks, Smith machines or bench press stations.' },
-  { id: 'school', label: 'School gym', note: 'Tell the app what is there in Me → Equipment.' },
+  { id: 'school', label: 'School gym', note: 'Tell the app what is there below.' },
   { id: 'home', label: 'Home', note: 'Barbell without a rack: floor-based lifts only.' },
 ];
+export const DEFAULT_LOCATION = 'school';
 
 // Only what you have actually told me. Everything else starts as "unknown".
 export const DEFAULT_EQUIP = {
-  goodlife: { barbell: 'no', db: 'yes', cable: 'yes', bike: 'yes', treadmill: 'yes', stairmaster: 'yes' },
   school: {},
   home: { barbell: 'yes', kb: 'yes', band: 'yes' },
 };

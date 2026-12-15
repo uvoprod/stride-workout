@@ -504,3 +504,11 @@ select.txt-in{appearance:auto}
 .jd-link .sec-head svg{color:var(--muted)}
 .jd-mini{display:grid;grid-template-columns:1fr 1fr;gap:8px}.jd-mini>div{display:flex;flex-direction:column}
 .note-card.small{font-size:13px}
+
+/* food diary */
+.food-sum-link{display:flex;flex-direction:column;gap:8px}
+.food-sum-link .sec-head svg{color:var(--muted)}
+.fd-row{display:flex;gap:24px;align-items:baseline}
+.fd-row .display-l{font-size:28px}
+.food-row{grid-template-columns:1fr auto 44px;display:grid}
+.fd-nums{display:flex;flex-direction:column;align-items:flex-end}

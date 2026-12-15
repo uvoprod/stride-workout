@@ -1,7 +1,7 @@
 // Engine for the Athletic Base programme: calendar, progress, equipment choice, cardio, jumps.
 import { addDays, diffDays, today, weekdayOf } from './dates.js';
 import { ORDER, TOTAL_WEEKS, DEFAULT_DAYS, PROGRAM_ID, blockOf, buildSession, isLight, CARDIO_PLAN } from '../config/program.js';
-import { DEFAULT_EQUIP, LOCATIONS } from '../config/equipment.js';
+import { DEFAULT_EQUIP, LOCATIONS, DEFAULT_LOCATION } from '../config/equipment.js';
 import { exercises } from '../config/exercises.js';
 
 export const sid = (w, day) => `a:${w}-${day}`;
@@ -16,7 +16,7 @@ export function migrate(s, now = today()) {
   const oldDone = Object.entries(s.sessions || {}).filter(([k, v]) => !k.startsWith('a:') && v.completedAt).length;
   s.archive ||= {};
   s.archive.block1 = { program: 'fatloss-v1', label: 'Block 1 · Original 12-week plan', sessions: oldDone, until: now, startDate: s.profile.startDate };
-  s.program = { id: PROGRAM_ID, start: now, days: DEFAULT_DAYS.slice(), locs: { 1: 'goodlife', 4: 'goodlife', 6: 'goodlife', 0: 'goodlife' } };
+  s.program = { id: PROGRAM_ID, start: now, days: DEFAULT_DAYS.slice(), locs: { 1: DEFAULT_LOCATION, 4: DEFAULT_LOCATION, 6: DEFAULT_LOCATION, 0: DEFAULT_LOCATION } };
   s.settings.features = { ...(s.settings.features || {}), journal: false, deficit: false, body: false };
   return true;
 }
@@ -97,8 +97,22 @@ export function availability(s, loc, exId) {
 export function chooseOption(s, loc, options) {
   return options.find((o) => availability(s, loc, o) === 'yes') || options.find((o) => availability(s, loc, o) === 'unknown') || options[options.length - 1];
 }
-export const locationFor = (s, date) => s.program?.locs?.[weekdayOf(date)] || 'goodlife';
-export const locLabel = (id) => LOCATIONS.find((l) => l.id === id)?.label || id;
+const validLoc = (l) => (LOCATIONS.some((x) => x.id === l) ? l : DEFAULT_LOCATION);
+export const locationFor = (s, date) => validLoc(s.program?.locs?.[weekdayOf(date)]);
+
+/** True if any saved location is no longer in the list (pure check, changes nothing). */
+export const needsLocationCleanup = (s) => { const ids = new Set(LOCATIONS.map((l) => l.id)); return Object.values(s.program?.locs || {}).some((l) => !ids.has(l)) || Object.keys(s.equip || {}).some((k) => !ids.has(k)) || Object.values(s.sessions || {}).some((r) => r.loc && !ids.has(r.loc)); };
+
+/** Locations that no longer exist (a gym you stopped going to) move to the default. Idempotent: safe to run any number of times. */
+export function cleanupLocations(s) {
+  const ids = new Set(LOCATIONS.map((l) => l.id));
+  let changed = false;
+  for (const [d, l] of Object.entries(s.program?.locs || {})) if (!ids.has(l)) { s.program.locs[d] = DEFAULT_LOCATION; changed = true; }
+  for (const k of Object.keys(s.equip || {})) if (!ids.has(k)) { delete s.equip[k]; changed = true; }
+  for (const r of Object.values(s.sessions || {})) if (r.loc && !ids.has(r.loc)) { r.loc = DEFAULT_LOCATION; changed = true; }
+  return changed;
+}
+export const locLabel = (id) => LOCATIONS.find((l) => l.id === validLoc(id))?.label;
 
 // ── jumps ───────────────────────────────────────────────────────────────────
 /** Jump level for week w: the block number, but held back one level unless the last two landing checks were clean. */

@@ -15,6 +15,7 @@ import { createRing } from '../three/scenes.js';
 import { renderSession } from './session.js';
 import { exerciseThumb, openExercise } from '../ui/exercise-panel.js';
 import { sfx } from '../audio/sfx.js';
+import { foodSummaryCard } from './fooddiary.js';
 
 const MOB_SECONDS = { '9090-hip-switch': [45], 'hip-flexor-stretch': [30, 30], 'banded-hamstring-raise': [40, 40], 'ankle-rock': [30, 30], 'thoracic-rotation': [30, 30], 'wall-slide': [40] };
 export const mobilitySegments = () => MOBILITY.flatMap(([id]) => (MOB_SECONDS[id] || [40]).map((sec, i, arr) => ({ label: exercises[id].name, sec, kind: 'hold', round: arr.length === 2 ? (i ? 'Other side' : 'First side') : '', sub: exercises[id].cues[0] })));
@@ -82,7 +83,7 @@ export function renderToday(root, cleanups) {
   }
 
   wrap.append(mobilityCard(now));
-  wrap.append(fuelCard(now));
+  wrap.append(foodSummaryCard(now));
   if (feature('steps')) wrap.append(stepsRow(now));
   wrap.append(callout(s));
 }

@@ -43,7 +43,7 @@ export function renderWeek(root) {
       const label = { done: ['Done', 'good'], today: ['Today', 'accent'], upcoming: ['Planned', ''] }[st];
       const body = [
         h('div', { class: 'day-date' }, h('b', null, fmtDay(e.date, { weekday: 'short' })), h('span', null, fmtDay(e.date, { day: 'numeric', month: 'short' }))),
-        h('div', { class: 'day-main' }, h('b', null, p.title), h('span', { class: 'muted' }, `${p.subtitle} · ~${estimateA(p, s)} min · ${locLabel(s.program.locs?.[parse(e.date).getDay()] || 'goodlife')}`)),
+        h('div', { class: 'day-main' }, h('b', null, p.title), h('span', { class: 'muted' }, `${p.subtitle} · ~${estimateA(p, s)} min · ${locLabel(s.program.locs?.[parse(e.date).getDay()])}`)),
         h('span', { class: `chip ${label[1]}` }, label[0]),
       ];
       return h('li', { class: `day ${st}` }, h('a', { class: 'day-link', href: `#/s/${w}/${day}` }, body),
@@ -91,7 +91,7 @@ export function openUsualDays(after) {
   const draw = () => {
     pick.replaceChildren(...ORDER_WD.map((d) => h('button', { class: `wd${sel.includes(d) ? ' core' : ''}`, 'aria-pressed': String(sel.includes(d)), onclick: () => { const i = sel.indexOf(d); if (i >= 0) sel.splice(i, 1); else if (sel.length < 4) sel.push(d); else toast('Pick exactly 4 days. Tap one to turn it off first.'); sfx.tick(); draw(); } }, WEEKDAYS[d])));
     const sorted = ORDER_WD.filter((d) => sel.includes(d));
-    locBox.replaceChildren(...sorted.map((d) => h('div', { class: 'loc-day' }, h('b', null, WEEKDAYS[d]), h('div', { class: 'seg three-loc' }, LOCATIONS.map((l) => h('button', { class: `seg-btn${(locs[d] || 'goodlife') === l.id ? ' on' : ''}`, onclick: () => { locs[d] = l.id; draw(); } }, l.label.replace(' gym', '')))))));
+    locBox.replaceChildren(...sorted.map((d) => h('div', { class: 'loc-day' }, h('b', null, WEEKDAYS[d]), h('div', { class: 'seg two' }, LOCATIONS.map((l) => h('button', { class: `seg-btn${(locs[d] || 'school') === l.id ? ' on' : ''}`, onclick: () => { locs[d] = l.id; draw(); } }, l.label.replace(' gym', '')))))));
   };
   draw();
   const sh = openSheet('Training days', [

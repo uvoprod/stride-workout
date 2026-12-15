@@ -34,7 +34,7 @@ export function renderOnboarding(root, done) {
       const days4 = ORDER_WD.filter((d) => sel.includes(d));
       store.update((s) => {
         s.profile = { name: name.value.trim(), startDate: today(), startWeight: null, trainDays: [1, 3, 5], optionalDay: null };
-        s.program = { id: PROGRAM_ID, start: today(), days: days4, locs: Object.fromEntries(days4.map((d) => [d, 'goodlife'])) };
+        s.program = { id: PROGRAM_ID, start: today(), days: days4, locs: Object.fromEntries(days4.map((d) => [d, 'school'])) };
       });
       screen.remove();
       done();

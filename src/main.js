@@ -14,7 +14,8 @@ import { renderDemos } from './screens/demos.js';
 import { renderWorkout } from './screens/workout.js';
 import { renderSession } from './screens/session.js';
 import { renderJump } from './screens/jump.js';
-import { migrate } from './core/athletic.js';
+import { migrate, cleanupLocations, needsLocationCleanup } from './core/athletic.js';
+import { renderFoodDiary } from './screens/fooddiary.js';
 import { ORDER } from './config/program.js';
 import { getWeek } from './config/weeks/index.js';
 import { registerSW } from 'virtual:pwa-register';
@@ -98,6 +99,7 @@ function route() {
   const [, page = 'today', a, b] = location.hash.split('/');
   let active = page;
   if (state.profile && !state.program) store.update((s) => migrate(s));
+  if (state.program && needsLocationCleanup(state)) store.update((s) => cleanupLocations(s));
   if (page === 's' && Number(a) >= 1 && Number(a) <= 12 && ORDER.includes(b)) {
     active = 'week';
     main.append(h('a', { class: 'back-link', href: '#/week' }, icon('back', 18), ' Week'));
@@ -113,6 +115,7 @@ function route() {
   } else if (page === 'week') renderWeek(main);
   else if (page === 'progress') renderProgress(main);
   else if (page === 'jump') { active = 'progress'; main.append(h('a', { class: 'back-link', href: '#/progress' }, icon('back', 18), ' Progress')); renderJump(main); }
+  else if (page === 'food') { active = 'today'; renderFoodDiary(main); }
   else if (page === 'journal' && feature('journal')) renderJournal(main);
   else if (page === 'me') renderMe(main);
   else if (page === 'demos') { active = 'demos'; renderDemos(main, a, b); }
