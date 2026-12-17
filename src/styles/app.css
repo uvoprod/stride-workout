@@ -521,3 +521,13 @@ select.txt-in{appearance:auto}
 .rest-week li{display:grid;grid-template-columns:64px 1fr auto;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
 .rest-week li:first-child{border-top:0}
 .rest-week .rw-day b{display:block}
+.cloud-line{margin:4px 0 0;color:var(--muted)}
+.cloud-line[data-state=ok]{color:var(--good);font-weight:600}
+.cloud-line[data-state=error]{color:#C0341D}
+/* iPhone zooms the page when you tap a text box whose text is under 16px, then stays zoomed:
+   fixed bars drift and the layout looks broken. 16px stops the auto-zoom; pinch-zoom still works. */
+input,textarea,select{font-size:16px}
+.num-in{font-size:18px}
+/* scrolling inside a sheet or overlay must not drag the page behind it */
+.sheet,.timer-overlay,.celebrate,.onboard{overscroll-behavior:contain}
+html,body{overflow-x:hidden}

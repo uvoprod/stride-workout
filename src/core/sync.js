@@ -67,6 +67,13 @@ async function push(cfg, data, sha) {
 
 let busy = false, again = false;
 
+// "dirty" = this device has changes the cloud hasn't confirmed yet. Persisted, so it survives the app being killed.
+const DIRTY = 'stride.dirty';
+let edits = 0; // bumps on every local change; lets a sync know if something changed while it was uploading
+export const dirtySince = () => Number(localStorage.getItem(DIRTY) || 0);
+const markDirty = () => { edits++; if (!dirtySince()) try { localStorage.setItem(DIRTY, String(Date.now())); } catch { /* blocked */ } };
+const clearDirty = () => { try { localStorage.removeItem(DIRTY); } catch { /* blocked */ } };
+
 /** Pull, merge, push. Safe to call any time; never throws. */
 export async function syncNow({ quiet } = {}) {
   const cfg = getConfig();
@@ -75,6 +82,7 @@ export async function syncNow({ quiet } = {}) {
   busy = true;
   if (!quiet) setStatus({ state: 'syncing', message: '' });
   let changedLocal = false;
+  const startEdits = edits;
   try {
     for (let attempt = 0; attempt < 3; attempt++) {
       const remote = await pull(cfg);
@@ -89,7 +97,9 @@ export async function syncNow({ quiet } = {}) {
       try { await push(cfg, out, remote?.sha); break; } catch (e) { if (!e.conflict || attempt === 2) throw e; }
     }
     saveConfig({ ...getConfig(), lastSync: Date.now() });
-    setStatus({ state: 'ok', message: '', at: Date.now() });
+    // only claim "saved" if nothing changed while we were uploading; otherwise another round is coming
+    if (edits === startEdits) { clearDirty(); setStatus({ state: 'ok', message: '', at: Date.now() }); }
+    else setStatus({ state: 'syncing', message: '' });
   } catch (e) {
     setStatus({ state: e.offline ? 'offline' : 'error', message: e.message });
   } finally {
@@ -132,11 +142,22 @@ export async function connect(repo, token) {
 export function disconnect() { saveConfig(null); setStatus({ state: 'off', message: '' }); }
 
 // automatic triggers
+// 1. shortly after any change (1.5 s debounce, so a burst of taps becomes one upload)
+// 2. immediately when the app goes to the background (you closed it right after Finish)
+// 3. when the app comes back, when the network comes back, and every 30 s while anything is still unsent
 let t = null;
 store.subscribe((_, info) => {
   if (!info?.local || !info.changed || !isConnected()) return;
+  markDirty();
   clearTimeout(t);
-  t = setTimeout(() => syncNow({ quiet: true }), 3000);
+  t = setTimeout(() => syncNow({ quiet: true }), 1500);
 });
+/** Upload right now (e.g. after finishing a workout). */
+export function syncSoon() { clearTimeout(t); if (!isConnected()) return; setStatus({ state: 'syncing', message: '' }); syncNow({ quiet: true }); }
 addEventListener('online', () => isConnected() && syncNow({ quiet: true }));
-document.addEventListener('visibilitychange', () => { if (!document.hidden && isConnected()) syncNow({ quiet: true }); });
+document.addEventListener('visibilitychange', () => {
+  if (!isConnected()) return;
+  if (document.hidden) { if (dirtySince()) { store.flush(); syncSoon(); } }
+  else syncNow({ quiet: true });
+});
+setInterval(() => { if (isConnected() && dirtySince() && !document.hidden && !busy) syncNow({ quiet: true }); }, 30000);

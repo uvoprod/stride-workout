@@ -9,7 +9,7 @@ import { liftsWithData, liftSeries } from '../core/logic.js';
 import { pushBack } from '../core/schedule.js';
 import { fmtLen } from '../core/units.js';
 import { feature } from '../core/features.js';
-import { isConnected } from '../core/sync.js';
+import { isConnected, dirtySince, syncSoon } from '../core/sync.js';
 import { h, icon, runSegments, tilt, toast } from '../ui/kit.js';
 import { createRing } from '../three/scenes.js';
 import { renderSession } from './session.js';
@@ -60,6 +60,12 @@ export function renderToday(root, cleanups) {
   const hasData = Object.keys(s.sessions).length;
   if (hasData && !isConnected() && (!s.settings.lastBackup || diffDays(now, s.settings.lastBackup) > 7)) {
     wrap.append(h('div', { class: 'note-card' }, h('b', null, 'Your data is only on this device.'), h('span', null, ' Turn on sync to keep it safe in the cloud.'), h('a', { class: 'link-btn', href: '#/me' }, 'Set up sync')));
+  }
+
+  if (isConnected() && dirtySince() && Date.now() - dirtySince() > 2 * 60 * 1000) {
+    const note = h('div', { class: 'note-card' }, h('b', null, 'Some changes haven’t uploaded yet.'), h('span', null, ' They’re safe on this phone and retry every 30 s.'),
+      h('button', { class: 'link-btn', onclick: () => { syncSoon(); toast('Uploading…'); } }, 'Upload now'));
+    wrap.append(note);
   }
 
   wrap.append(checkinCard(now));

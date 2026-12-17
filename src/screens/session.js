@@ -16,6 +16,7 @@ import { sfx } from '../audio/sfx.js';
 import { h, icon, openSheet, toast, restStart, restStop, runSegments, countUp } from '../ui/kit.js';
 import { openExercise, exerciseThumb } from '../ui/exercise-panel.js';
 import { createRing } from '../three/scenes.js';
+import { syncSoon, onStatus, isConnected } from '../core/sync.js';
 
 const RIR_OPTS = [0, 1, 2, 3, 4];
 const app = (el, ...kids) => el.append(...kids.flat().filter((x) => x != null && x !== false));
@@ -258,6 +259,8 @@ export function renderSession(root, w, day, opts = {}) {
       se.summary = { sets, prs: prs.length, minutes: Math.max(1, Math.round((Date.now() - (se.startedAt || Date.now())) / 60000)) };
       fresh = checkBadges(s);
     });
+    store.flush();
+    syncSoon(); // upload now, not "eventually": the session is the thing you most want in the cloud
     restStop();
     sfx.done();
     complete(before, programPctA(store.get()), sets, prs, fresh);
@@ -266,6 +269,12 @@ export function renderSession(root, w, day, opts = {}) {
   function complete(before, after, sets, prs, fresh) {
     const ringBox = h('div', { class: 'cel-ring' });
     const next = timelineA(store.get()).find((e) => !e.done);
+    // live upload status, so you know before you close the app
+    const cloudLine = h('p', { class: 'center small cloud-line' });
+    const offCloud = isConnected() ? onStatus((st) => {
+      cloudLine.dataset.state = st.state;
+      cloudLine.textContent = st.state === 'ok' ? '✓ Saved to the cloud' : st.state === 'syncing' ? 'Uploading…' : st.state === 'offline' ? 'Saved on this phone. It uploads by itself when you’re back online.' : st.state === 'error' ? `Saved on this phone, but upload failed: ${st.message}` : 'Uploading…';
+    }) : (cloudLine.textContent = 'Saved on this phone only (sync is off on this device).', () => {});
     const overlay = h('div', { class: 'celebrate', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Session complete' },
       h('div', { class: 'eyebrow center' }, `Week ${w} · ${plan.title}`),
       h('h1', { class: 'display-xl center' }, 'Session done'),
@@ -276,8 +285,9 @@ export function renderSession(root, w, day, opts = {}) {
         h('div', { class: 'cel-stat' }, h('span', { class: 'big-num', dataset: { to: prs.length } }, '0'), h('span', { class: 'muted' }, 'personal bests'))),
       prs.length ? h('div', { class: 'cel-pr' }, h('b', null, 'New best'), h('span', null, prs.map((p) => exercises[p.ex].name).join(' · '))) : null,
       fresh.length ? h('div', { class: 'cel-badges' }, h('span', { class: 'eyebrow' }, 'Milestone'), fresh.map((b) => h('span', { class: 'badge-chip' }, h('span', { class: 'bg-glyph' }, b.glyph), h('span', null, b.name)))) : null,
-      next ? h('p', { class: 'center muted' }, `Next: ${planFor(store.get(), next.w, next.day).title} on ${fmtDay(next.date, { weekday: 'long', day: 'numeric', month: 'short' })}. Do your 8-minute mobility on the days in between.`) : null,
-      h('button', { class: 'btn primary big', onclick: () => { ring?.dispose(); overlay.remove(); document.body.classList.remove('no-scroll'); location.hash = '#/today'; dispatchEvent(new HashChangeEvent('hashchange')); } }, 'Done'));
+      next ? h('p', { class: 'center muted' }, `Next: ${planFor(store.get(), next.w, next.day).title} on ${fmtDay(next.date, { weekday: 'long', day: 'numeric', month: 'short' })}. Rest days show your cardio.`) : null,
+      cloudLine,
+      h('button', { class: 'btn primary big', onclick: () => { offCloud(); ring?.dispose(); overlay.remove(); document.body.classList.remove('no-scroll'); location.hash = '#/today'; dispatchEvent(new HashChangeEvent('hashchange')); } }, 'Done'));
     document.body.append(overlay);
     document.body.classList.add('no-scroll');
     let ring;
