@@ -3,7 +3,7 @@
 const KEY = 'stride.v1';
 
 // Record collections keyed by date or id. Merged key by key.
-export const COLLECTIONS = ['weights', 'waist', 'sessions', 'journal', 'habits', 'steps', 'food', 'ate', 'badges', 'swaps', 'reschedule', 'skips', 'checkins', 'mobility', 'fuel', 'extraCardio'];
+export const COLLECTIONS = ['weights', 'waist', 'sessions', 'journal', 'habits', 'steps', 'food', 'ate', 'badges', 'swaps', 'reschedule', 'skips', 'checkins', 'mobility', 'fuel', 'extraCardio', 'restCardio'];
 // Whole values merged as one unit (newest wins).
 export const UNITS = ['profile', 'jumps', 'prLog', 'myMeals', 'program', 'equip', 'jumpTests', 'mobilityTests', 'archive', 'jumpProfile'];
 // Settings that follow you between devices. Sound/vibration stay per device.
@@ -38,6 +38,7 @@ const defaults = () => ({
   mobility: {},   // date -> true (daily routine done)
   fuel: {},       // date -> { protein, carbs, produce, water }
   extraCardio: {},// date -> minutes of extra easy cardio (walks etc.)
+  restCardio: {}, // date -> { type: easy|intervals|prelower, minutes, done } rest-day cardio
   archive: {},    // { block1: { program, label, sessions, until } }
   stamps: {},    // 'collection|key' or unit name -> ms timestamp of last change
   settings: { sound: true, haptics: true, features: { ...DEFAULT_FEATURES } },

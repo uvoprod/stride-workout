@@ -154,6 +154,7 @@ export function cardioWeekly(s, weeksBack = 8, now = today()) {
     let min = 0;
     for (const [k, r] of Object.entries(s.sessions || {})) if (k.startsWith('a:') && r.date >= start && r.date <= end) min += r.slots?.cardio?.cardio?.minutes || 0;
     for (const [d, v] of Object.entries(s.extraCardio || {})) if (d >= start && d <= end) min += v || 0;
+    for (const [d, r] of Object.entries(s.restCardio || {})) if (r?.done && d >= start && d <= end) min += r.minutes || 0;
     return { start, min };
   });
 }

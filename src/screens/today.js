@@ -16,6 +16,7 @@ import { renderSession } from './session.js';
 import { exerciseThumb, openExercise } from '../ui/exercise-panel.js';
 import { sfx } from '../audio/sfx.js';
 import { foodSummaryCard } from './fooddiary.js';
+import { restPlanFor, POST_RUN } from '../core/restcardio.js';
 
 const MOB_SECONDS = { '9090-hip-switch': [45], 'hip-flexor-stretch': [30, 30], 'banded-hamstring-raise': [40, 40], 'ankle-rock': [30, 30], 'thoracic-rotation': [30, 30], 'wall-slide': [40] };
 export const mobilitySegments = () => MOBILITY.flatMap(([id]) => (MOB_SECONDS[id] || [40]).map((sec, i, arr) => ({ label: exercises[id].name, sec, kind: 'hold', round: arr.length === 2 ? (i ? 'Other side' : 'First side') : '', sub: exercises[id].cues[0] })));
@@ -72,17 +73,10 @@ export function renderToday(root, cleanups) {
     wrap.append(holder);
     renderSession(holder, e.w, e.day);
   } else {
-    const n = view.next;
-    const p = planFor(s, n.w, n.day);
-    wrap.append(h('section', { class: 'card rest' },
-      h('div', { class: 'eyebrow' }, 'Rest day'),
-      h('h2', { class: 'display-l' }, 'Recover. Move. Sleep.'),
-      h('p', { class: 'muted' }, `Next: ${p.title} (week ${n.w}) on ${fmtDay(n.date, { weekday: 'long', day: 'numeric', month: 'short' })}.`),
-      h('p', { class: 'muted small' }, 'Do your 8-minute mobility below. A walk counts too.'),
-      h('div', { class: 'row-actions' }, h('a', { class: 'btn', href: `#/s/${n.w}/${n.day}` }, `Do ${p.title} today instead`))));
+    wrap.append(restCardioCard(now, view));
   }
 
-  wrap.append(mobilityCard(now));
+  if (view.entry || view.kind === 'finished') wrap.append(mobilityCard(now));
   wrap.append(foodSummaryCard(now));
   if (feature('steps')) wrap.append(stepsRow(now));
   wrap.append(callout(s));
@@ -106,6 +100,37 @@ function checkinCard(now) {
     (() => { const seg = h('div', { class: 'seg five' }); const draw = () => seg.replaceChildren(...[1, 2, 3, 4, 5].map((n) => h('button', { class: `seg-btn${c[k] === n ? ' on' : ''}`, 'aria-pressed': String(c[k] === n), 'aria-label': `${label} ${n}`, onclick: () => { save(k, n); draw(); } }, String(n)))); draw(); return seg; })());
   paint();
   return h('section', { class: 'card checkin' }, h('div', { class: 'sec-head' }, h('h2', null, 'Check-in')), sleep, rate('energy', 'Energy', 'flat', 'great'), rate('soreness', 'Soreness', 'none', 'very sore'), msg);
+}
+
+function restCardioCard(now, view) {
+  const s = store.get();
+  const p = restPlanFor(s, now, view.tl);
+  const n = view.next, np = planFor(s, n.w, n.day);
+  const r = { ...(s.restCardio?.[now] || {}) };
+  const type = r.type || p.type;
+  const minIn = h('input', { class: 'num-in', type: 'text', inputmode: 'numeric', 'aria-label': 'Minutes done', value: String(r.minutes ?? p.minutes) });
+  const save = (patch = {}) => { Object.assign(r, { type, minutes: parseInt(minIn.value, 10) || 0 }, patch); store.update((x) => { x.restCardio[now] = { ...r }; }); };
+  minIn.addEventListener('change', () => save());
+  const doneBtn = h('button', { class: 'check-row', 'aria-pressed': String(!!r.done), onclick: () => { const v = doneBtn.getAttribute('aria-pressed') !== 'true'; doneBtn.setAttribute('aria-pressed', String(v)); v ? sfx.set(3) : sfx.unset(); save({ done: v }); if (v) toast(`${minIn.value} min logged`); } }, h('span', { class: 'box' }, icon('check', 18)), h('span', null, 'Cardio done'));
+  const segs = p.segments ? p.segments.map(([label, sec]) => ({ label, sec, kind: 'hold', sub: p.title })) : [{ label: p.title, sec: p.minutes * 60, kind: 'hold', sub: 'Talk test: you can say full sentences' }];
+  const timer = () => { sfx.unlock(); runSegments(p.title, segs, { onDone: () => { minIn.value = String(Math.round(segs.reduce((a, x) => a + x.sec, 0) / 60)); save({ done: true }); doneBtn.setAttribute('aria-pressed', 'true'); toast('Cardio logged'); } }); };
+  const mobDone = !!s.mobility?.[now];
+  const postSegs = POST_RUN.flatMap(([id]) => (MOB_SECONDS[id] || [40]).map((sec, i, arr) => ({ label: exercises[id].name, sec, kind: 'hold', round: arr.length === 2 ? (i ? 'Other side' : 'First side') : '', sub: exercises[id].cues[0] })));
+  return h('section', { class: 'card rest rest-cardio' },
+    h('div', { class: 'eyebrow' }, `Rest day · ${type === 'intervals' ? 'hard' : 'easy'} cardio`),
+    h('div', { class: 'sec-head' }, h('h2', { class: 'display-l' }, p.title), h('span', { class: 'fin-min' }, `${p.minutes} min`)),
+    h('p', { class: 'muted' }, p.why),
+    h('ol', { class: 'rc-steps' }, p.steps.map((t) => h('li', null, t))),
+    p.progress ? h('p', { class: 'muted small' }, p.progress) : null,
+    h('div', { class: 'row-actions' }, h('button', { class: 'btn primary', onclick: timer }, icon('timer', 18), ' Start timer')),
+    h('div', { class: 'ci-row' }, h('div', { class: 'ci-label' }, h('b', null, 'Minutes done')), minIn, h('span')),
+    doneBtn,
+    h('div', { class: 'rc-after' },
+      h('div', { class: 'sec-head' }, h('h3', null, 'After: 4-min stretch'), h('span', { class: 'muted small' }, mobDone ? 'done' : 'ankles + hips')),
+      h('ul', { class: 'drill-list' }, POST_RUN.map(([id, dose]) => h('li', null, h('button', { class: 'drill', onclick: () => openExercise(id, { dose }) }, exerciseThumb(id), h('div', null, h('b', null, exercises[id].name), h('span', { class: 'muted small' }, dose)), icon('info', 18))))),
+      h('div', { class: 'row-actions' }, h('button', { class: 'btn', onclick: () => { sfx.unlock(); runSegments('After-run stretch', postSegs, { onDone: () => { store.update((x) => { x.mobility[now] = true; }); toast('Stretch done'); } }); } }, icon('stretch', 18), ' Guided · 4 min'))),
+    h('p', { class: 'muted small' }, `Next session: ${np.title} (week ${n.w}) on ${fmtDay(n.date, { weekday: 'long', day: 'numeric', month: 'short' })}.`),
+    h('div', { class: 'row-actions' }, h('a', { class: 'btn', href: `#/s/${n.w}/${n.day}` }, `Do ${np.title} today instead`)));
 }
 
 function mobilityCard(now) {
