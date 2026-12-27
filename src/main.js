@@ -1,6 +1,6 @@
 import './config/fonts.css';
 import './styles/app.css';
-import { theme } from './config/theme.js';
+import { theme, applyTheme } from './config/theme.js';
 import * as store from './core/store.js';
 import { h, icon, mountRestBar, clear } from './ui/kit.js';
 import { sfx, setSound } from './audio/sfx.js';
@@ -25,15 +25,8 @@ import { today } from './core/dates.js';
 import { feature } from './core/features.js';
 import { isConnected, onStatus, syncNow } from './core/sync.js';
 
-// theme → CSS variables
-const root = document.documentElement;
-const kebab = (s) => s.replace(/[A-Z]/g, (m) => '-' + m.toLowerCase());
-Object.entries(theme.colors).forEach(([k, v]) => root.style.setProperty('--' + kebab(k), v));
-root.style.setProperty('--font-display', theme.fonts.display);
-root.style.setProperty('--font-ui', theme.fonts.ui);
-root.style.setProperty('--display-stretch', theme.fonts.displayStretch);
-root.style.setProperty('--r-card', theme.radius.card);
-root.style.setProperty('--r-ctl', theme.radius.control);
+// theme → CSS variables (shared with the public demo page)
+applyTheme();
 
 const app = document.getElementById('app');
 const TABS = [

@@ -61,7 +61,7 @@ export const mobilityDemos = {
     muscles: ['upperback', 'delts'],
     caption: 'Back, head and arms stay against the wall',
     frames: [
-      { p: { hip: [120, 88], torso: 180, legs: { a: { to: [112, A] }, b: { to: [128, A] } }, arms: { a: { a: [-104, 176] }, b: { a: [104, 184] } } }, hold: 0.4, move: 1.4 },
+      { p: { hip: [120, 88], torso: 180, legs: { a: { to: [112, A] }, b: { to: [128, A] } }, arms: { a: { a: [-104, -184] }, b: { a: [104, 184] } } }, hold: 0.4, move: 1.4 },
       { p: { hip: [120, 88], torso: 180, legs: { a: { to: [112, A] }, b: { to: [128, A] } }, arms: { a: { a: [-152, -162] }, b: { a: [152, 162] } } }, hold: 0.5, move: 1.4 },
     ],
   },
@@ -103,7 +103,7 @@ export const mobilityDemos = {
     props: [{ type: 'wall', x: 164 }],
     frames: [
       { p: { hip: [119, 86], torso: 180, legs: { n: { to: [121, A] }, f: { to: [124, A] } }, arms: { n: { to: [124, 92], bend: 'back' }, f: { to: [162, 64] } } }, hold: 0.4, move: 1.2 },
-      { p: { hip: [119, 86], torso: 181, legs: { n: { a: [-4, -172] }, f: { to: [124, A] } }, arms: { n: { to: [109, 92], bend: 'back' }, f: { to: [162, 64] } } }, hold: 1.6, move: 1.0 },
+      { p: { hip: [119, 86], torso: 181, legs: { n: { a: [-14, -165] }, f: { to: [124, A] } }, arms: { n: { to: [99, 90], bend: 'back' }, f: { to: [162, 64] } } }, hold: 1.6, move: 1.0 },
     ],
   },
   'calf-stretch': {
@@ -115,17 +115,19 @@ export const mobilityDemos = {
     ],
   },
   'figure4-stretch': {
+    // Lying on your back. Crossed leg: knee turned out, so its shin points at the camera (drawn short)
+    // and the ankle rests on the other thigh just below the knee. Then pull that thigh toward your chest.
     muscles: ['glutes'],
     caption: 'Ankle crossed over the opposite knee; pull that thigh toward you',
     frames: [
-      { p: { ...SUP, legs: { n: { to: [134, A], bend: 'up' }, f: { a: [-178, 25] } }, arms: { n: { to: [84, 150], bend: 'up' }, f: { to: [86, 150], bend: 'up' } } }, hold: 0.4, move: 1.2 },
-      { p: { ...SUP, legs: { n: { to: [97, 116], bend: 'fwd' }, f: { a: [-160, 90] } }, arms: { n: { to: [100, 128], bend: 'up' }, f: { to: [102, 127], bend: 'up' } } }, hold: 1.6, move: 1.1 },
+      { p: { ...SUP, legs: { f: { to: [134, A], bend: 'up' }, n: { to: [131, 133], sc: [0.75, 0.45], bend: 'fwd' } }, arms: { n: { to: [84, 150], bend: 'up' }, f: { to: [86, 150], bend: 'up' } } }, hold: 0.4, move: 1.2 },
+      { p: { ...SUP, legs: { f: { a: [-168, 115] }, n: { to: [104, 124], sc: [0.75, 0.45], bend: 'fwd' } }, arms: { n: { to: [100, 130], bend: 'up' }, f: { to: [102, 129], bend: 'up' } } }, hold: 1.6, move: 1.1 },
     ],
   },
   'childs-pose': {
     muscles: ['lats', 'lowback'],
     frames: [
-      { p: { hip: [100, 123], torso: 180, legs: { n: { to: [60, 164], foot: -95, bend: 'fwd' }, f: { to: [62, 163], foot: -95, bend: 'fwd' } }, arms: { n: { a: [176, 176] }, f: { a: [174, 174] } } }, hold: 0.4, move: 1.5 },
+      { p: { hip: [70, 140], torso: 180, legs: { n: { to: [60, 164], foot: -95, bend: 'fwd' }, f: { to: [62, 163], foot: -95, bend: 'fwd' } }, arms: { n: { a: [176, 176] }, f: { a: [174, 174] } } }, hold: 0.4, move: 1.5 },
       { p: { hip: [68, 148], torso: 78, legs: { n: { to: [60, 164], foot: -95, bend: 'fwd' }, f: { to: [62, 163], foot: -95, bend: 'fwd' } }, arms: { n: { to: [170, 164] }, f: { to: [172, 163] } } }, hold: 1.6, move: 1.3 },
     ],
   },

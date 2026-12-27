@@ -5,8 +5,9 @@ const standLegs = { n: { to: [121, A] }, f: { to: [125, A] } };
 const kneelBack = { a: [2, -90], foot: -95 };
 
 const plankLegs = { n: { to: [40, 159], foot: 40 }, f: { to: [42, 158], foot: 40 } };
-const pushTop = { hip: [114.6, 131.4], torso: 113, legs: plankLegs, arms: { n: { to: [161, 165], bend: 'bu' }, f: { to: [163, 165], bend: 'bu' } } };
-const pushBot = { hip: [120.2, 151.7], torso: 98, legs: plankLegs, arms: { n: { to: [161, 165], bend: 'bu' }, f: { to: [163, 165], bend: 'bu' } } };
+const pushLegs = (a) => ({ n: { a: [a, a], foot: 40 }, f: { a: [a + 0.6, a + 0.6], foot: 40 } });
+const pushTop = { hip: [114.6, 131.4], torso: 110.3, legs: pushLegs(-69.7), arms: { n: { to: [161, 165], bend: 'bu' }, f: { to: [163, 165], bend: 'bu' } } };
+const pushBot = { hip: [120.2, 151.7], torso: 95.2, legs: pushLegs(-84.8), arms: { n: { to: [161, 165], bend: 'bu' }, f: { to: [163, 165], bend: 'bu' } } };
 
 export const upperDemos = {
   'db-bench-press': {
@@ -137,8 +138,8 @@ export const upperDemos = {
     muscles: ['delts'],
     props: [{ type: 'stack', x: 178, top: 40 }, { type: 'pulley', x: 176, y: 160 }, { type: 'cable', from: [176, 160], to: 'aWrist' }],
     frames: [
-      { p: { hip: [120, 86], torso: 180, legs: { a: { to: [112, A] }, b: { to: [128, A] } }, arms: { a: { to: [126, 98] }, b: { to: [176, 92] } } }, hold: 0.35, move: 1.0 },
-      { p: { hip: [120, 86], torso: 180, legs: { a: { to: [112, A] }, b: { to: [128, A] } }, arms: { a: { to: [52, 40] }, b: { to: [176, 92] } } }, hold: 0.45, move: 1.4 },
+      { p: { hip: [120, 86], torso: 180, legs: { a: { to: [112, A] }, b: { to: [128, A] } }, arms: { a: { to: [126, 98] }, b: { to: [133, 86], bend: 'right' } } }, hold: 0.35, move: 1.0 },
+      { p: { hip: [120, 86], torso: 180, legs: { a: { to: [112, A] }, b: { to: [128, A] } }, arms: { a: { to: [52, 40] }, b: { to: [133, 86], bend: 'right' } } }, hold: 0.45, move: 1.4 },
     ],
   },
   'db-curl': {
@@ -189,21 +190,25 @@ export const upperDemos = {
     ],
   },
   'side-plank': {
+    // Front view of someone lying on their side. Body is ONE straight line at 106° from feet to head;
+    // bottom forearm flat on the floor directly under the bottom shoulder; top arm to the sky.
     view: 'front',
     muscles: ['obliques', 'gluteMed'],
     frames: [
-      { p: { hip: [96, 150], torso: 108, legs: { a: { to: [20, 160] }, b: { to: [22, A] } }, arms: { a: { a: [182, 180] }, b: { to: [164, 166], bend: 'down', sc: [1, 0.5] } } }, hold: 0.4, move: 1.1 },
-      { p: { hip: [96, 131], torso: 100, legs: { a: { to: [20, 160] }, b: { to: [22, A] } }, arms: { a: { a: [180, 180] }, b: { to: [164, 166], bend: 'down', sc: [1, 0.5] } } }, hold: 1.6, move: 1.1 },
+      { p: { hip: [102, 153], torso: 118, legs: { a: { a: [-72, -72], foot: 0 }, b: { a: [-83, -83], foot: 0 } }, arms: { a: { a: [180, 180] }, b: { a: [0, 90], sc: [1, 0.6] } } }, hold: 0.4, move: 1.1 },
+      { p: { hip: [100, 140.4], torso: 106, legs: { a: { a: [-63, -63], foot: 0 }, b: { a: [-74, -74], foot: 0 } }, arms: { a: { a: [180, 180] }, b: { a: [0, 90], sc: [1, 0.6] } } }, hold: 1.6, move: 1.1 },
     ],
   },
   'pallof-press': {
-    view: 'front', noFloor: true,
-    caption: 'Seen from above. The cable pulls you sideways: do not let it turn you.',
+    // Facing you, cable from the side. Hands start at the chest and press straight out toward you
+    // (arms get "shorter" on screen = pointing at the camera). The cable tries to rotate you; don't let it.
+    view: 'front',
+    caption: 'The cable pulls you sideways. Press out and do not let it turn you.',
     muscles: ['obliques', 'abs'],
-    props: [{ type: 'stack', x: 30, top: 76 }, { type: 'pulley', x: 52, y: 100 }, { type: 'cable', from: [52, 100], to: 'mid' }],
+    props: [{ type: 'stack', x: 26, top: 20 }, { type: 'pulley', x: 46, y: 52 }, { type: 'cable', from: [46, 52], to: 'mid' }],
     frames: [
-      { p: { top: true, hip: [120, 96], torso: 180, tl: 0.18, legs: { a: { a: [0, 0], sc: [0.15, 0.15] }, b: { a: [0, 0], sc: [0.15, 0.15] } }, arms: { a: { to: [117, 100], bend: 'left' }, b: { to: [123, 100], bend: 'right' } } }, hold: 0.4, move: 1.0 },
-      { p: { top: true, hip: [120, 96], torso: 180, tl: 0.18, legs: { a: { a: [0, 0], sc: [0.15, 0.15] }, b: { a: [0, 0], sc: [0.15, 0.15] } }, arms: { a: { to: [118, 142], bend: 'left' }, b: { to: [122, 142], bend: 'right' } } }, hold: 1.2, move: 1.0 },
+      { p: { hip: [124, 88], torso: 180, legs: { a: { a: [6, 6], sc: [0.96, 0.96] }, b: { a: [-6, -6], sc: [0.96, 0.96] } }, arms: { a: { to: [121, 52], bend: 'left' }, b: { to: [127, 52], bend: 'right' } } }, hold: 0.4, move: 1.0 },
+      { p: { hip: [124, 88], torso: 180, legs: { a: { a: [6, 6], sc: [0.96, 0.96] }, b: { a: [-6, -6], sc: [0.96, 0.96] } }, arms: { a: { to: [122, 56], sc: [0.55, 0.55] }, b: { to: [126, 56], sc: [0.55, 0.55] } } }, hold: 1.2, move: 1.0 },
     ],
   },
 };

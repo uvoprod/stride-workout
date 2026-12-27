@@ -531,3 +531,8 @@ input,textarea,select{font-size:16px}
 /* scrolling inside a sheet or overlay must not drag the page behind it */
 .sheet,.timer-overlay,.celebrate,.onboard{overscroll-behavior:contain}
 html,body{overflow-x:hidden}
+/* standalone demo page */
+.demo-site{padding-top:calc(8px + env(safe-area-inset-top))}
+.demo-hero .seg{margin-top:14px;max-width:320px}
+@media (min-width:900px){.demo-site.main{margin-left:auto;max-width:760px}}
+.demo-site .screen.demos>header.top{display:none}

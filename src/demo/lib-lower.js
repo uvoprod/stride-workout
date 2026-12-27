@@ -64,10 +64,10 @@ export const lowerDemos = {
   },
   'back-extension': {
     muscles: ['glutes', 'hams', 'lowback'],
-    props: [{ type: 'line', a: [125, 124], b: [147, 102], w: 11, c: '#E4E1D7' }, { type: 'line', a: [132, 120], b: [132, FLOOR_], w: 4 }, { type: 'line', a: [60, 168], b: [132, 168], w: 4 }, { type: 'line', a: [66, 168], b: [64, 150], w: 4 }, { type: 'ball', at: 'nAnkle' }],
+    props: [{ type: 'line', a: [104, 134], b: [126, 112], w: 11, c: '#E4E1D7' }, { type: 'line', a: [112, 128], b: [112, FLOOR_], w: 4 }, { type: 'line', a: [60, 168], b: [132, 168], w: 4 }, { type: 'line', a: [66, 168], b: [64, 150], w: 4 }, { type: 'ball', at: 'nAnkle' }],
     frames: [
       { p: { hip: [127, 103], torso: 135, legs: { n: { to: [70, 160] }, f: { to: [71, 159] } }, arms: { n: { to: [159, 83], bend: 'fd' }, f: { to: [160, 82], bend: 'fd' } } }, hold: 0.5, move: 1.3 },
-      { p: { hip: [127, 103], torso: 22, legs: { n: { to: [70, 160] }, f: { to: [71, 159] } }, arms: { n: { to: [131, 140], bend: 'fd' }, f: { to: [132, 139], bend: 'fd' } } }, hold: 0.3, move: 1.1 },
+      { p: { hip: [127, 103], torso: 45, legs: { n: { to: [70, 160] }, f: { to: [71, 159] } }, arms: { n: { to: [152, 126], bend: 'fd' }, f: { to: [153, 125], bend: 'fd' } } }, hold: 0.3, move: 1.1 },
     ],
   },
   'cable-pull-through': {
@@ -149,22 +149,28 @@ export const lowerDemos = {
     muscles: ['calves'],
     period: 0.55,
     cycle: (u) => {
-      const s = Math.max(0, Math.sin(2 * Math.PI * u));
-      return { hip: [119, 86 - s * 9], torso: 180, legs: { n: { to: [121, A - s * 9], foot: 90 - s * 55 }, f: { to: [124, A - s * 9], foot: 90 - s * 55 } }, arms: { n: { a: [14, 40] }, f: { a: [12, 38] } } };
+      const w = Math.sin(2 * Math.PI * u);
+      const air = Math.max(0, w) * 16;          // feet clearly leave the floor
+      const give = Math.max(0, -w) * 3;         // tiny, stiff ankle-led contact
+      return { hip: [119, 86 - air + give], torso: 180, legs: { n: { to: [121, A - air], foot: 90 - (air / 16) * 55 }, f: { to: [124, A - air], foot: 90 - (air / 16) * 55 } }, arms: { n: { a: [14, 40] }, f: { a: [12, 38] } } };
     },
   },
   'lateral-hop-stick': {
+    // Skater-style: push off one leg, land and STICK on the other. In front view a bent knee points at the
+    // viewer, so knee bend is shown by shortening the leg (foreshortening), never by flaring it sideways.
     keys: [1, 2, 3],
     view: 'front',
     muscles: ['gluteMed', 'quads'],
     frames: (() => {
-      const st = (x, on, y = 88, tilt = 180) => ({ hip: [x, y], torso: tilt, legs: on === 'b' ? { a: { to: [x - 12, 140], bend: 'left' }, b: { to: [x + 9, A] } } : { a: { to: [x - 9, A] }, b: { to: [x + 12, 140], bend: 'right' } }, arms: { a: { a: [-25, -10] }, b: { a: [25, 10] } } });
-      const dip = (x, on) => ({ ...st(x, on, 102, on === 'b' ? 186 : 174) });
-      const air = (x) => ({ hip: [x, 72], torso: 180, legs: { a: { to: [x - 10, 142], bend: 'left' }, b: { to: [x + 10, 142], bend: 'right' } }, arms: { a: { a: [-40, -30] }, b: { a: [40, 30] } } });
+      const down = (y, ang) => { const k = (A - y) / 82; return { a: [ang, ang], sc: [k, k] }; };
+      const lift = (ang) => ({ a: [ang, ang], sc: [0.85, 0.42] }); // free leg bent behind
+      const st = (x, on, y = 88, tilt = 180) => ({ hip: [x, y], torso: tilt, legs: on === 'b' ? { a: lift(4), b: down(y, -5) } : { a: down(y, 5), b: lift(-4) }, arms: { a: { a: [-25, -10] }, b: { a: [25, 10] } } });
+      const dip = (x, on) => st(x, on, 100, on === 'b' ? 175 : 185);
+      const air = (x) => ({ hip: [x, 74], torso: 180, legs: { a: { a: [-4, 0], sc: [0.82, 0.62] }, b: { a: [4, 0], sc: [0.82, 0.62] } }, arms: { a: { a: [-40, -30] }, b: { a: [40, 30] } } });
       return [
-        { p: st(92, 'b'), hold: 0.4, move: 0.4 }, { p: dip(92, 'b'), hold: 0, move: 0.3 }, { p: air(120), hold: 0, move: 0.3 },
-        { p: dip(148, 'a'), hold: 1.0, move: 0.4 }, { p: st(148, 'a'), hold: 0.4, move: 0.4 }, { p: dip(148, 'a'), hold: 0, move: 0.3 },
-        { p: air(120), hold: 0, move: 0.3 }, { p: dip(92, 'b'), hold: 1.0, move: 0.4 },
+        { p: st(92, 'a'), hold: 0.4, move: 0.4 }, { p: dip(92, 'a'), hold: 0, move: 0.3 }, { p: air(120), hold: 0, move: 0.3 },
+        { p: dip(148, 'b'), hold: 1.0, move: 0.4 }, { p: st(148, 'b'), hold: 0.4, move: 0.4 }, { p: dip(148, 'b'), hold: 0, move: 0.3 },
+        { p: air(120), hold: 0, move: 0.3 }, { p: dip(92, 'a'), hold: 1.0, move: 0.4 },
       ];
     })(),
   },

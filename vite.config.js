@@ -1,9 +1,11 @@
 import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
+import { resolve } from 'node:path';
 
 export default defineConfig({
   base: './',
-  build: { target: 'es2020', chunkSizeWarningLimit: 900 },
+  // two pages from one codebase: the app (index.html) and the public animation demo (demos.html)
+  build: { target: 'es2020', chunkSizeWarningLimit: 900, rollupOptions: { input: { main: resolve(__dirname, 'index.html'), demos: resolve(__dirname, 'demos.html') } } },
   plugins: [
     VitePWA({
       registerType: 'autoUpdate',

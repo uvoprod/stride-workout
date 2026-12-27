@@ -27,3 +27,15 @@ export const theme = {
   },
   radius: { card: '12px', control: '10px' },
 };
+
+/** Write the theme into CSS custom properties on <html>. Every page calls this once at start-up. */
+export function applyTheme() {
+  const root = document.documentElement;
+  const kebab = (s) => s.replace(/[A-Z]/g, (m) => '-' + m.toLowerCase());
+  Object.entries(theme.colors).forEach(([k, v]) => root.style.setProperty('--' + kebab(k), v));
+  root.style.setProperty('--font-display', theme.fonts.display);
+  root.style.setProperty('--font-ui', theme.fonts.ui);
+  root.style.setProperty('--display-stretch', theme.fonts.displayStretch);
+  root.style.setProperty('--r-card', theme.radius.card);
+  root.style.setProperty('--r-ctl', theme.radius.control);
+}
